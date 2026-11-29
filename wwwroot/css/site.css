@@ -940,3 +940,111 @@ input {
   color: var(--color-muted);
 }
 
+.details-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.details-image {
+  height: 100%;
+  min-height: 340px;
+}
+
+.details-panel,
+.details-section,
+.booking-form,
+.booking-summary {
+  padding: 1.5rem;
+  border: 1px solid var(--glass-border);
+}
+
+.details-panel .page-title {
+  margin-bottom: 0.25rem;
+}
+
+.details-cta {
+  width: 100%;
+}
+
+.details-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.details-section h2,
+.booking-summary h2,
+.form-heading {
+  margin: 0 0 0.9rem;
+  font-size: 1.25rem;
+  letter-spacing: -0.03em;
+}
+
+.details-section h3 {
+  margin: 1.25rem 0 0.4rem;
+  font-size: 1rem;
+}
+
+.provider-name {
+  margin: 0 0 0.4rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.fact-grid {
+  display: grid;
+  gap: 0.9rem;
+  margin: 1.25rem 0 1.5rem;
+}
+
+.fact-grid dt,
+.fact-list dt {
+  color: var(--color-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.fact-grid dd {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.fact-grid dd small {
+  color: var(--color-muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.fact-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0 0 1.25rem;
+}
+
+.fact-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.fact-list dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.fact-list .fact-total dt,
+.fact-list .fact-total dd {
+  color: var(--color-text);
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+

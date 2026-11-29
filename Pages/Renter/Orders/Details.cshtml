@@ -27,7 +27,7 @@
 <section class="section-block">
     <div class="section-heading">
         <div>
-            <p class="eyebrow">Booking @order.OrderReference</p>
+            <p class="eyebrow">Booking <span class="asset-tag">@order.OrderReference</span></p>
             <h1 class="page-title">@order.Equipment.Name</h1>
         </div>
         <span class="status-badge status-@order.OrderStatus.ToLowerInvariant()">@order.OrderStatus</span>
@@ -43,17 +43,21 @@
 </section>
 
 <div class="details-columns">
-    <article class="glass-card details-section">
-        <h2>Booking details</h2>
-        <dl class="fact-list">
-            <div><dt>Equipment</dt><dd><a asp-page="/Browse/Details" asp-route-id="@order.EquipmentId">@order.Equipment.Name</a> (@order.Equipment.Category.CategoryName)</dd></div>
-            <div><dt>Quantity</dt><dd>@order.Quantity</dd></div>
-            <div><dt>Dates</dt><dd>@order.StartDate.ToString("ddd d MMM yyyy") – @order.EndDate.ToString("ddd d MMM yyyy")</dd></div>
-            <div><dt>Duration</dt><dd>@order.TotalDays day(s)</dd></div>
-            <div><dt>Rental amount</dt><dd>@order.TotalAmount.ToString("C")</dd></div>
-            <div><dt>Deposit (refundable)</dt><dd>@deposit.ToString("C")</dd></div>
-            <div><dt>Requested</dt><dd>@order.CreatedAt.ToLocalTime().ToString("d MMM yyyy, HH:mm")</dd></div>
-        </dl>
+    <article class="details-stack">
+        <div class="slip">
+            <div class="slip-head">
+                <span>Booking</span>
+                <span class="slip-ref">@order.OrderReference</span>
+            </div>
+            <p class="slip-item"><a asp-page="/Browse/Details" asp-route-id="@order.EquipmentId">@order.Equipment.Name</a></p>
+            <p class="slip-meta">@order.Equipment.Category.CategoryName · requested @order.CreatedAt.ToLocalTime().ToString("d MMM yyyy, HH:mm")</p>
+            <dl class="slip-lines">
+                <div><dt>Dates</dt><dd>@order.StartDate.ToString("ddd d MMM") – @order.EndDate.ToString("ddd d MMM yyyy")</dd></div>
+                <div><dt>@order.TotalDays day(s) × @order.Quantity unit(s)</dt><dd>@order.TotalAmount.ToString("C")</dd></div>
+                <div><dt>Deposit, refundable</dt><dd>@deposit.ToString("C")</dd></div>
+                <div class="slip-total"><dt>Total due</dt><dd>@((order.TotalAmount + deposit).ToString("C"))</dd></div>
+            </dl>
+        </div>
         @if (order.OrderStatus == OrderStatuses.Pending)
         {
             <form method="post" asp-page-handler="Cancel" asp-route-id="@order.OrderId"

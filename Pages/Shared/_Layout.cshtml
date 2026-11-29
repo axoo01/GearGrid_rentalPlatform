@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - GearGrid</title>
     <script type="importmap"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/GearGrid.styles.css" asp-append-version="true" />
@@ -12,11 +15,11 @@
 <body class="@(ViewData["AccountModal"] is true ? "account-modal-open" : null)">
     <header class="site-header site-shell">
         <nav class="glass-nav" aria-label="Main navigation">
-            <a class="brand" asp-page="/Index" aria-label="GearGrid home">Gear<span>Grid</span></a>
+            <a class="brand" asp-page="/Index" aria-label="GearGrid home"><span class="brand-mark" aria-hidden="true"></span>GearGrid</a>
             <div class="desktop-nav">
                 <a asp-page="/Browse">Browse</a>
-                <a asp-page="/Provider/Index">List Equipment</a>
-                <a asp-page="/Renter">My Rentals</a>
+                <a asp-page="/Provider/Index">List equipment</a>
+                <a asp-page="/Renter">My rentals</a>
             </div>
             <div class="nav-account">
                 @if (User.Identity?.IsAuthenticated == true)
@@ -36,8 +39,8 @@
                 <summary aria-label="Open navigation menu">Menu</summary>
                 <div>
                     <a asp-page="/Browse">Browse</a>
-                    <a asp-page="/Provider/Index">List Equipment</a>
-                    <a asp-page="/Renter">My Rentals</a>
+                    <a asp-page="/Provider/Index">List equipment</a>
+                    <a asp-page="/Renter">My rentals</a>
                     @if (User.Identity?.IsAuthenticated == true)
                     {
                         <span class="nav-user-name">@User.Identity.Name</span>

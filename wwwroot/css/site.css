@@ -1236,3 +1236,84 @@ button[disabled].glass-btn {
   opacity: 0.55;
 }
 
+@media (max-width: 960px) {
+  .browse-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .browse-filter-search,
+  .browse-filter-actions {
+    grid-column: 1 / -1;
+  }
+
+  .details-layout,
+  .details-columns,
+  .booking-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .booking-summary {
+    position: static;
+  }
+
+  .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .browse-filters,
+  .booking-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .details-image {
+    min-height: 240px;
+  }
+
+  .next-rental {
+    align-items: start;
+    flex-direction: column;
+  }
+
+  .data-table thead {
+    display: none;
+  }
+
+  .data-table tr {
+    display: grid;
+    padding: 0.75rem 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+  }
+
+  .data-table td {
+    padding: 0.2rem 0;
+    border: 0;
+  }
+
+  .data-table td[data-label]::before {
+    content: attr(data-label) ": ";
+    color: var(--color-muted);
+    font-size: 0.8rem;
+  }
+
+  .table-actions {
+    justify-content: flex-start;
+    padding-top: 0.5rem !important;
+  }
+}
+
+@media print {
+  .site-header,
+  .site-footer,
+  .back-link,
+  .glass-btn {
+    display: none !important;
+  }
+
+  .contract-text {
+    max-height: none;
+    color: #000;
+    background: #fff;
+  }
+}

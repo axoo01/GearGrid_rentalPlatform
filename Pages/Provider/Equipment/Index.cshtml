@@ -5,56 +5,68 @@
 }
 
 <section class="section-block">
-    <p class="eyebrow">Provider</p>
-    <h1>My equipment</h1>
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">Provider</p>
+            <h1 class="page-title">My equipment</h1>
+        </div>
+        <div class="form-actions">
+            <a asp-page="/Provider/Equipment/Create" class="glass-btn glass-btn-primary">Add equipment</a>
+            <a asp-page="/Provider/Index" class="glass-btn">Back to dashboard</a>
+        </div>
+    </div>
 
     @if (!string.IsNullOrEmpty(Model.Message))
     {
-        <div class="glass-card" style="padding: 1rem; margin: 1rem 0;">@Model.Message</div>
+        <div class="glass-card flash-message" role="status">@Model.Message</div>
     }
-
-    <p>
-        <a asp-page="/Provider/Equipment/Create" class="glass-btn glass-btn-primary">Add equipment</a>
-        <a asp-page="/Provider/Index" class="glass-btn">Back to dashboard</a>
-    </p>
 
     @if (!Model.Items.Any())
     {
-        <div class="glass-card" style="padding: 1.25rem;">You haven't added any equipment yet.</div>
+        <div class="glass-card listing-empty">
+            <h3>No equipment yet</h3>
+            <p>Add your first item so renters can find and book it.</p>
+        </div>
     }
     else
     {
-        <div class="glass-card" style="padding: 1rem; overflow-x: auto;">
-            <table style="width: 100%;">
+        <div class="glass-card table-card">
+            <table class="data-table">
                 <thead>
                     <tr>
-                        <th>Photo</th>
-                        <th>Name</th>
-                        <th>Category</th>
-                        <th>Daily rate</th>
-                        <th>Available / Total</th>
-                        <th>Status</th>
-                        <th></th>
+                        <th scope="col"><span class="visually-hidden">Photo</span></th>
+                        <th scope="col">Name</th>
+                        <th scope="col">Category</th>
+                        <th scope="col" class="num">Daily rate</th>
+                        <th scope="col" class="num">Available / total</th>
+                        <th scope="col">Status</th>
+                        <th scope="col"><span class="visually-hidden">Actions</span></th>
                     </tr>
                 </thead>
                 <tbody>
                 @foreach (var item in Model.Items)
                 {
                     <tr>
-                        <td>
+                        <td class="thumb-cell">
                             @if (!string.IsNullOrEmpty(item.ImageUrl))
                             {
-                                <img src="@item.ImageUrl" alt="@item.Name" style="width: 64px; height: 48px; object-fit: cover; border-radius: 8px;" />
+                                <img class="thumb" src="@item.ImageUrl" alt="@item.Name" />
+                            }
+                            else
+                            {
+                                <span class="thumb thumb-case"><partial name="_CategoryIcon" model="item.Category.CategoryName" /></span>
                             }
                         </td>
-                        <td>@item.Name<br /><small>@item.SerialOrAssetCode</small></td>
-                        <td>@item.Category.CategoryName</td>
-                        <td>@item.DailyRate.ToString("N0")</td>
-                        <td>@item.AvailableQuantity / @item.TotalQuantity</td>
-                        <td>@item.Status</td>
-                        <td>
-                            <a asp-page="/Provider/Equipment/Edit" asp-route-id="@item.EquipmentId">Edit</a> |
-                            <a asp-page="/Provider/Equipment/Delete" asp-route-id="@item.EquipmentId">Delete</a>
+                        <td data-label="Name">@item.Name<br /><span class="asset-tag">@item.SerialOrAssetCode</span></td>
+                        <td data-label="Category">@item.Category.CategoryName</td>
+                        <td data-label="Daily rate" class="num">@item.DailyRate.ToString("C")</td>
+                        <td data-label="Available" class="num">@item.AvailableQuantity / @item.TotalQuantity</td>
+                        <td data-label="Status"><span class="status-badge @(item.Status == "Available" ? "status-approved" : "status-pending")">@item.Status</span></td>
+                        <td class="actions-cell">
+                            <div class="table-actions">
+                                <a asp-page="/Provider/Equipment/Edit" asp-route-id="@item.EquipmentId">Edit</a>
+                                <a class="danger-link" asp-page="/Provider/Equipment/Delete" asp-route-id="@item.EquipmentId">Delete</a>
+                            </div>
                         </td>
                     </tr>
                 }

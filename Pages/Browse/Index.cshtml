@@ -6,10 +6,7 @@
 
 <section class="section-block">
     <div class="section-heading">
-        <div>
-            <p class="eyebrow">Browse</p>
-            <h1 class="page-title">Find equipment</h1>
-        </div>
+        <h1 class="page-title">Find equipment</h1>
         <p>@Model.TotalResults item@(Model.TotalResults == 1 ? "" : "s") from verified providers</p>
     </div>
 
@@ -17,7 +14,7 @@
         <input type="hidden" name="searched" value="1" />
         <div class="form-field browse-filter-search">
             <label for="SearchTerm">Search</label>
-            <input asp-for="SearchTerm" type="search" class="glass-input" placeholder="Speakers, tent, generator..." />
+            <input asp-for="SearchTerm" type="search" class="glass-input" placeholder="Speakers, tent, generator" />
         </div>
         <div class="form-field">
             <label for="CategoryId">Category</label>
@@ -86,14 +83,7 @@
             {
                 <article class="glass-card rental-card">
                     <a asp-page="/Browse/Details" asp-route-id="@item.EquipmentId" tabindex="-1" aria-hidden="true">
-                        @if (!string.IsNullOrWhiteSpace(item.ImageUrl))
-                        {
-                            <div class="rental-image"><img src="@item.ImageUrl" alt="" loading="lazy" /></div>
-                        }
-                        else
-                        {
-                            <div class="rental-image rental-image-fallback"><span class="fallback-icon">GG</span></div>
-                        }
+                        <partial name="_EquipmentTile" model="item" />
                     </a>
                     <div class="rental-details">
                         <span class="category-pill">@item.Category.CategoryName</span>
@@ -104,7 +94,7 @@
                         </p>
                         <div class="rental-card-footer">
                             <p class="rental-rate">@item.DailyRate.ToString("C") <span>/ day</span></p>
-                            <a class="glass-btn glass-btn-primary" asp-page="/Browse/Details" asp-route-id="@item.EquipmentId">View &amp; Book</a>
+                            <a class="glass-btn" asp-page="/Browse/Details" asp-route-id="@item.EquipmentId">View &amp; book</a>
                         </div>
                     </div>
                 </article>

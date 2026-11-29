@@ -10,20 +10,13 @@
 
 <section class="details-layout">
     <div class="glass-card rental-card details-media">
-        @if (!string.IsNullOrWhiteSpace(item.ImageUrl))
-        {
-            <div class="rental-image details-image"><img src="@item.ImageUrl" alt="@item.Name" /></div>
-        }
-        else
-        {
-            <div class="rental-image rental-image-fallback details-image" aria-hidden="true"><span class="fallback-icon">GG</span></div>
-        }
+        <partial name="_EquipmentTile" model="item" />
     </div>
 
     <div class="glass-card details-panel">
         <span class="category-pill">@item.Category.CategoryName</span>
         <h1 class="page-title">@item.Name</h1>
-        <p class="rental-provider">Asset code @item.SerialOrAssetCode</p>
+        <p class="rental-provider">@item.Company.CompanyName · @item.Company.City</p>
 
         <dl class="fact-grid">
             <div><dt>Daily rate</dt><dd>@item.DailyRate.ToString("C")</dd></div>
@@ -78,10 +71,7 @@
 {
     <section class="section-block">
         <div class="section-heading">
-            <div>
-                <p class="eyebrow">Same provider</p>
-                <h2>More from @item.Company.CompanyName</h2>
-            </div>
+            <h2>More from @item.Company.CompanyName</h2>
         </div>
         <div class="featured-grid">
             @foreach (var other in Model.MoreFromProvider)

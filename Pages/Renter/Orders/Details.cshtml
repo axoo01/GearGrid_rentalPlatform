@@ -1,0 +1,92 @@
+@page "{id:int}"
+@model GearGrid.Pages.Renter.Orders.DetailsModel
+@using GearGrid.Services
+@{
+    var order = Model.Order;
+    ViewData["Title"] = $"Booking {order.OrderReference}";
+    var deposit = order.Equipment.SecurityDeposit * order.Quantity;
+    var statusNote = order.OrderStatus switch
+    {
+        OrderStatuses.Pending => "Waiting for the provider to approve your request.",
+        OrderStatuses.Approved => "Approved — collect the equipment from the provider on your start date.",
+        OrderStatuses.Active => "This rental is in progress.",
+        OrderStatuses.Completed => "This rental is complete.",
+        OrderStatuses.Declined => "The provider declined this request.",
+        OrderStatuses.Cancelled => "You cancelled this request.",
+        _ => null
+    };
+}
+
+<p class="back-link"><a asp-page="/Renter/Index">&larr; My rentals</a></p>
+
+@if (!string.IsNullOrEmpty(Model.Message))
+{
+    <div class="glass-card flash-message" role="status">@Model.Message</div>
+}
+
+<section class="section-block">
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">Booking <span class="asset-tag">@order.OrderReference</span></p>
+            <h1 class="page-title">@order.Equipment.Name</h1>
+        </div>
+        <span class="status-badge status-@order.OrderStatus.ToLowerInvariant()">@order.OrderStatus</span>
+    </div>
+    @if (statusNote is not null)
+    {
+        <p class="muted-note">@statusNote</p>
+    }
+    @if (!string.IsNullOrWhiteSpace(order.ProviderNotes))
+    {
+        <div class="glass-card flash-message"><strong>Note from provider:</strong> @order.ProviderNotes</div>
+    }
+</section>
+
+<div class="details-columns">
+    <article class="details-stack">
+        <div class="slip">
+            <div class="slip-head">
+                <span>Booking</span>
+                <span class="slip-ref">@order.OrderReference</span>
+            </div>
+            <p class="slip-item"><a asp-page="/Browse/Details" asp-route-id="@order.EquipmentId">@order.Equipment.Name</a></p>
+            <p class="slip-meta">@order.Equipment.Category.CategoryName · requested @order.CreatedAt.ToLocalTime().ToString("d MMM yyyy, HH:mm")</p>
+            <dl class="slip-lines">
+                <div><dt>Dates</dt><dd>@order.StartDate.ToString("ddd d MMM") – @order.EndDate.ToString("ddd d MMM yyyy")</dd></div>
+                <div><dt>@order.TotalDays day(s) × @order.Quantity unit(s)</dt><dd>@order.TotalAmount.ToString("C")</dd></div>
+                <div><dt>Deposit, refundable</dt><dd>@deposit.ToString("C")</dd></div>
+                <div class="slip-total"><dt>Total due</dt><dd>@((order.TotalAmount + deposit).ToString("C"))</dd></div>
+            </dl>
+        </div>
+        @if (order.OrderStatus == OrderStatuses.Pending)
+        {
+            <form method="post" asp-page-handler="Cancel" asp-route-id="@order.OrderId"
+                  onsubmit="return confirm('Cancel this booking request?');">
+                <button type="submit" class="glass-btn">Cancel request</button>
+            </form>
+        }
+    </article>
+
+    <aside class="glass-card details-section">
+        <h2>Provider</h2>
+        <p class="provider-name">@order.Company.CompanyName</p>
+        <dl class="fact-list">
+            <div><dt>Pick-up</dt><dd>@order.Company.PhysicalAddress, @order.Company.City</dd></div>
+            <div><dt>Phone</dt><dd><a href="tel:@order.Company.BusinessPhone">@order.Company.BusinessPhone</a></dd></div>
+            <div><dt>Email</dt><dd><a href="mailto:@order.Company.BusinessEmail">@order.Company.BusinessEmail</a></dd></div>
+        </dl>
+    </aside>
+</div>
+
+@if (order.RentalAgreement is { } agreement)
+{
+    <section class="section-block glass-card details-section">
+        <h2>Rental agreement</h2>
+        <p class="muted-note">
+            @(agreement.RenterAccepted ? "Accepted" : "Not accepted") on @agreement.AcceptedAt.ToLocalTime().ToString("d MMM yyyy, HH:mm").
+            This is the exact text you agreed to; later changes to the provider's terms don't affect it.
+        </p>
+        <pre class="contract-text" tabindex="0" aria-label="Rental agreement text">@agreement.ContractSnapshotText</pre>
+        <button type="button" class="glass-btn" onclick="window.print()">Print agreement</button>
+    </section>
+}

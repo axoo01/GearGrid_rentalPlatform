@@ -68,8 +68,7 @@
                 <label for="Image">Replace photo (optional)</label>
                 @if (!string.IsNullOrEmpty(Model.CurrentImageUrl))
                 {
-                    <img src="@Model.CurrentImageUrl" alt="Current photo"
-                         style="width: 120px; height: 90px; object-fit: cover; border-radius: 8px; margin-bottom: .5rem;" />
+                    <img class="current-photo" src="@Model.CurrentImageUrl" alt="Current photo" />
                 }
                 <input type="file" id="Image" name="Image" class="glass-input" accept=".jpg,.jpeg,.png,.webp" />
                 <span asp-validation-for="Image" class="field-error"></span>

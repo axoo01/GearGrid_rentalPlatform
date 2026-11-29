@@ -1,0 +1,13 @@
+@model GearGrid.Models.Equipment
+@* Image area for an equipment item: the provider's photo, or a quiet road-case surface with the category icon. *@
+<div class="tile @(string.IsNullOrWhiteSpace(Model.ImageUrl) ? "tile-case" : null)">
+    @if (!string.IsNullOrWhiteSpace(Model.ImageUrl))
+    {
+        <img src="@Model.ImageUrl" alt="@Model.Name" loading="lazy" />
+    }
+    else
+    {
+        <partial name="_CategoryIcon" model="Model.Category?.CategoryName" />
+    }
+    <span class="asset-tag tile-tag">@Model.SerialOrAssetCode</span>
+</div>

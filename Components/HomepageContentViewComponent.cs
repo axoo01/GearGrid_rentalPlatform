@@ -27,7 +27,8 @@ public sealed class HomepageContentViewComponent : ViewComponent
         {
             featuredEquipment = await _context.Equipment
                 .AsNoTracking()
-                .Where(equipment => equipment.Status == "Available" && equipment.AvailableQuantity > 0)
+                .Where(equipment => equipment.Status == "Available" && equipment.AvailableQuantity > 0
+                                 && equipment.Company.VerificationStatus == "Approved")
                 .Include(equipment => equipment.Category)
                 .Include(equipment => equipment.Company)
                 .OrderByDescending(equipment => equipment.EquipmentId)

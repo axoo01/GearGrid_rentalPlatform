@@ -1,0 +1,119 @@
+@page "{id:int}"
+@model GearGrid.Pages.Renter.BookModel
+@{
+    ViewData["Title"] = $"Book {Model.Item.Name}";
+    var item = Model.Item;
+    var quote = Model.Quote;
+    var today = DateTime.Today.ToString("yyyy-MM-dd");
+}
+
+<p class="back-link"><a asp-page="/Browse/Details" asp-route-id="@item.EquipmentId">&larr; Back to @item.Name</a></p>
+
+<section class="section-block">
+    <p class="eyebrow">Step @(quote is null ? "1" : "2") of 2</p>
+    <h1 class="page-title">@(quote is null ? "Choose your dates" : "Review and accept")</h1>
+    <p class="muted-note">@item.Name from @item.Company.CompanyName · @item.DailyRate.ToString("C") / day</p>
+</section>
+
+<div class="booking-layout">
+    <form method="post" class="glass-card booking-form account-form" id="booking-form">
+        <div asp-validation-summary="ModelOnly" class="validation-summary" role="alert"></div>
+
+        @if (quote is null)
+        {
+            <div class="booking-fields">
+                <div class="form-field">
+                    <label asp-for="Input.StartDate"></label>
+                    <input asp-for="Input.StartDate" type="date" min="@today" class="glass-input" data-rate-input />
+                    <span asp-validation-for="Input.StartDate" class="field-error"></span>
+                </div>
+                <div class="form-field">
+                    <label asp-for="Input.EndDate"></label>
+                    <input asp-for="Input.EndDate" type="date" min="@today" class="glass-input" data-rate-input />
+                    <span asp-validation-for="Input.EndDate" class="field-error"></span>
+                </div>
+                <div class="form-field">
+                    <label asp-for="Input.Quantity"></label>
+                    <input asp-for="Input.Quantity" type="number" min="1" max="@item.AvailableQuantity" class="glass-input" data-rate-input />
+                    <span asp-validation-for="Input.Quantity" class="field-error"></span>
+                </div>
+            </div>
+            <p class="muted-note">Rental days include both the start and end date. Up to @item.AvailableQuantity unit(s) can be booked, depending on dates.</p>
+            <p class="estimate" aria-live="polite" id="estimate"
+               data-rate="@item.DailyRate.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+               data-deposit="@item.SecurityDeposit.ToString(System.Globalization.CultureInfo.InvariantCulture)"></p>
+            <button type="submit" asp-page-handler="Review" class="glass-btn glass-btn-primary account-submit">Check availability</button>
+        }
+        else
+        {
+            <input type="hidden" asp-for="Input.StartDate" value="@Model.Input.StartDate.ToString("yyyy-MM-dd")" />
+            <input type="hidden" asp-for="Input.EndDate" value="@Model.Input.EndDate.ToString("yyyy-MM-dd")" />
+            <input type="hidden" asp-for="Input.Quantity" />
+
+            <h2 class="form-heading">Rental agreement</h2>
+            <pre class="contract-text" tabindex="0" aria-label="Rental agreement text">@Model.ContractPreview</pre>
+
+            <label class="check-field">
+                <input type="checkbox" name="Input.AcceptTerms" value="true" />
+                I have read and accept the rental agreement
+            </label>
+            <span asp-validation-for="Input.AcceptTerms" class="field-error"></span>
+
+            <div class="form-actions">
+                <button type="submit" asp-page-handler="Confirm" class="glass-btn glass-btn-primary">Confirm booking</button>
+                <button type="submit" asp-page-handler="Edit" formnovalidate class="glass-btn">Change dates</button>
+            </div>
+        }
+    </form>
+
+    <aside class="slip booking-summary" aria-label="Booking summary">
+        <div class="slip-head">
+            <span>@(quote is null ? "Quote" : "Your quote")</span>
+            <span class="slip-ref">@item.SerialOrAssetCode</span>
+        </div>
+        <p class="slip-item">@item.Name</p>
+        <p class="slip-meta">@item.Company.CompanyName · @item.Company.City</p>
+        <dl class="slip-lines">
+            <div><dt>Daily rate</dt><dd>@item.DailyRate.ToString("C")</dd></div>
+            @if (quote is not null)
+            {
+                <div><dt>Dates</dt><dd>@Model.Input.StartDate.ToString("d MMM") – @Model.Input.EndDate.ToString("d MMM yyyy")</dd></div>
+                <div><dt>@quote.TotalDays day(s) × @Model.Input.Quantity unit(s)</dt><dd>@quote.RentalAmount.ToString("C")</dd></div>
+                <div><dt>Deposit, refundable</dt><dd>@quote.DepositAmount.ToString("C")</dd></div>
+                <div class="slip-total"><dt>Total due</dt><dd>@quote.TotalDue.ToString("C")</dd></div>
+            }
+            else
+            {
+                <div><dt>Deposit per unit</dt><dd>@item.SecurityDeposit.ToString("C")</dd></div>
+            }
+        </dl>
+        <p class="slip-foot">Sent to the provider for approval. Nothing is charged on GearGrid.</p>
+    </aside>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const estimate = document.getElementById('estimate');
+            if (!estimate) return;
+            const rate = parseFloat(estimate.dataset.rate);
+            const deposit = parseFloat(estimate.dataset.deposit);
+            const start = document.getElementById('Input_StartDate');
+            const end = document.getElementById('Input_EndDate');
+            const qty = document.getElementById('Input_Quantity');
+            const money = new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+            function update() {
+                const s = new Date(start.value), e = new Date(end.value), q = parseInt(qty.value, 10);
+                if (isNaN(s) || isNaN(e) || !(q > 0) || e < s) { estimate.textContent = ''; return; }
+                const days = Math.round((e - s) / 86400000) + 1;
+                estimate.textContent = `Estimate: ${days} day(s) × ${q} unit(s) = ${money.format(rate * days * q)} + ${money.format(deposit * q)} refundable deposit`;
+            }
+
+            start.addEventListener('change', () => { if (end.value < start.value) end.value = start.value; end.min = start.value; update(); });
+            [end, qty].forEach(el => el.addEventListener('input', update));
+            update();
+        })();
+    </script>
+}

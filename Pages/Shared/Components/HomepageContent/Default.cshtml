@@ -1,37 +1,60 @@
 @model GearGrid.Components.HomepageContentViewModel
+@{
+    // The hero slip previews a two-day quote for the newest featured item, so it shows real gear and real rates.
+    var example = Model.FeaturedEquipment.FirstOrDefault();
+    var exampleStart = DateTime.Today.AddDays(14);
+    var exampleEnd = exampleStart.AddDays(1);
+}
 
 <section class="hero" aria-labelledby="hero-title">
-    <p class="eyebrow">GearGrid. Rental Made Simple</p>
-    <h1 id="hero-title">Rent what you need<br /><span>with zero hassle.</span></h1>
-    <p class="hero-copy">Discover reliable equipment from local providers to suit your next event, project, or production.</p>
-    <form method="get" asp-page="/Browse" class="glass-search" role="search">
-        <label class="visually-hidden" for="searchTerm">What equipment are you looking for?</label>
-        <input class="glass-input" id="searchTerm" name="searchTerm" type="search" placeholder="Try speakers, a tent, or a camera..." />
-        <button class="glass-btn glass-btn-primary" type="submit">Explore equipment</button>
-    </form>
+    <div class="hero-text">
+        <h1 id="hero-title">Sound, light, tents and power for your next event</h1>
+        <p class="hero-copy">Rent from verified local providers. Pick your dates, read the provider’s terms, and send a booking request in a few minutes.</p>
+        <form method="get" asp-page="/Browse" class="glass-search" role="search">
+            <label class="visually-hidden" for="searchTerm">What equipment are you looking for?</label>
+            <input class="glass-input" id="searchTerm" name="searchTerm" type="search" placeholder="Speakers, tent, generator" />
+            <button class="glass-btn glass-btn-primary" type="submit">Find equipment</button>
+        </form>
+    </div>
+
+    @if (example is not null)
+    {
+        <aside class="slip hero-slip" aria-label="Example booking quote">
+            <div class="slip-head">
+                <span>Example quote</span>
+                <span class="slip-ref">GG-@exampleStart.ToString("yyMMdd")-·····</span>
+            </div>
+            <p class="slip-item">@example.Name</p>
+            <p class="slip-meta">@example.Company.CompanyName · @example.Company.City</p>
+            <dl class="slip-lines">
+                <div><dt>Dates</dt><dd>@exampleStart.ToString("d MMM") – @exampleEnd.ToString("d MMM")</dd></div>
+                <div><dt>2 days × 1 unit</dt><dd>@((example.DailyRate * 2).ToString("C"))</dd></div>
+                <div><dt>Deposit, refundable</dt><dd>@example.SecurityDeposit.ToString("C")</dd></div>
+                <div class="slip-total"><dt>Total due</dt><dd>@((example.DailyRate * 2 + example.SecurityDeposit).ToString("C"))</dd></div>
+            </dl>
+            <p class="slip-foot">Sent to the provider for approval</p>
+        </aside>
+    }
 </section>
 
 <section class="section-block" aria-labelledby="featured-title">
     <div class="section-heading">
-        <div>
-            <p class="eyebrow">Ready to rent</p>
-            <h2 id="featured-title">Featured rentals</h2>
-        </div>
-        <p>Fresh finds from GearGrid providers.</p>
+        <h2 id="featured-title">Featured rentals</h2>
+        <a asp-page="/Browse">Browse all equipment</a>
     </div>
     @if (Model.FeaturedEquipment.Count == 0)
     {
         <div class="glass-card listing-empty">
             @if (!Model.HasEquipmentListings)
             {
-                <h3>New listings arriving soon</h3>
-                <p>Be among the first to share equipment with your community.</p>
+                <h3>No listings yet</h3>
+                <p>Providers are setting up. Have equipment to rent out? List it on GearGrid.</p>
                 <a class="glass-btn glass-btn-primary" asp-page="/Provider">List your equipment</a>
             }
             else
             {
-                <h3>No available rentals right now</h3>
-                <p>Check back soon for equipment available to book.</p>
+                <h3>Nothing available to book right now</h3>
+                <p>Check back soon, providers add equipment every week.</p>
                 <a class="glass-btn" asp-page="/Browse">Browse equipment</a>
             }
         </div>
@@ -42,25 +65,16 @@
             @foreach (var equipment in Model.FeaturedEquipment)
             {
                 <article class="glass-card rental-card">
-                    @if (!string.IsNullOrWhiteSpace(equipment.ImageUrl))
-                    {
-                        <div class="rental-image">
-                            <img src="@equipment.ImageUrl" alt="@equipment.Name" loading="lazy" />
-                        </div>
-                    }
-                    else
-                    {
-                        <div class="rental-image rental-image-fallback" aria-hidden="true">
-                            <span class="fallback-icon">GG</span>
-                        </div>
-                    }
+                    <a asp-page="/Browse/Details" asp-route-id="@equipment.EquipmentId" tabindex="-1" aria-hidden="true">
+                        <partial name="_EquipmentTile" model="equipment" />
+                    </a>
                     <div class="rental-details">
                         <span class="category-pill">@equipment.Category.CategoryName</span>
-                        <h3>@equipment.Name</h3>
-                        <p class="rental-provider">Provided by @equipment.Company.CompanyName</p>
+                        <h3><a class="card-title-link" asp-page="/Browse/Details" asp-route-id="@equipment.EquipmentId">@equipment.Name</a></h3>
+                        <p class="rental-provider">@equipment.Company.CompanyName · @equipment.Company.City</p>
                         <div class="rental-card-footer">
                             <p class="rental-rate">@equipment.DailyRate.ToString("C") <span>/ day</span></p>
-                            <a class="glass-btn glass-btn-primary" asp-page="/Browse">View &amp; Book</a>
+                            <a class="glass-btn" asp-page="/Browse/Details" asp-route-id="@equipment.EquipmentId">View &amp; book</a>
                         </div>
                     </div>
                 </article>
@@ -71,40 +85,37 @@
 
 <section class="section-block" aria-labelledby="how-it-works-title">
     <div class="section-heading">
-        <div>
-            <p class="eyebrow">Simple from start to finish</p>
-            <h2 id="how-it-works-title">How GearGrid works</h2>
-        </div>
-        <p>One place for renters and equipment providers.</p>
+        <h2 id="how-it-works-title">How GearGrid works</h2>
+        <p>For renters and equipment providers</p>
     </div>
-    <div class="steps-grid">
-        <article class="glass-card step-card">
-            <div class="step-number">01 · DISCOVER</div>
+    <ol class="steps-grid">
+        <li class="glass-card step-card">
+            <span class="step-number">01</span>
             <h3>Find your equipment</h3>
-            <p>Renters browse categories and compare gear from local providers.</p>
-        </article>
-        <article class="glass-card step-card">
-            <div class="step-number">02 · BOOK</div>
+            <p>Browse by category, city and daily rate, and compare gear from local providers.</p>
+        </li>
+        <li class="glass-card step-card">
+            <span class="step-number">02</span>
             <h3>Request your rental</h3>
-            <p>Choose your dates and quantity, then send a clear rental request.</p>
-        </article>
-        <article class="glass-card step-card">
-            <div class="step-number">03 · SHARE</div>
-            <h3>Put great gear to work</h3>
-            <p>Providers list equipment and manage requests; renters get ready for the big day.</p>
-        </article>
-    </div>
+            <p>Choose dates and quantity, accept the provider’s terms, and send the request.</p>
+        </li>
+        <li class="glass-card step-card">
+            <span class="step-number">03</span>
+            <h3>Put gear to work</h3>
+            <p>Providers list equipment and answer requests, renters get ready for the day.</p>
+        </li>
+    </ol>
 </section>
 
 <section class="section-block provider-prompt" aria-labelledby="provider-prompt-title">
     <details class="glass-card provider-card">
         <summary id="provider-prompt-title">
-            <span>Want to become a Provider?</span>
+            <span>Have equipment to rent out?</span>
             <span class="provider-toggle" aria-hidden="true">+</span>
         </summary>
         <div class="provider-card-content">
-            <p>Share your equipment with people who need it. Create your provider account and get your listings on GearGrid.</p>
-            <a class="glass-btn glass-btn-primary" asp-page="/Account/Register">Join as a Provider</a>
+            <p>Create a provider account, set up your company, and list your gear. An admin reviews each company before it goes live.</p>
+            <a class="glass-btn glass-btn-primary" asp-page="/Account/Register">Join as a provider</a>
         </div>
     </details>
 </section>

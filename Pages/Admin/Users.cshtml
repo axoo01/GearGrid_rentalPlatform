@@ -1,0 +1,76 @@
+﻿@page
+@model GearGrid.Pages.Admin.UsersModel
+@{
+    ViewData["Title"] = "Manage Users";
+}
+
+<div class="section-heading">
+    <div>
+        <p class="eyebrow">GEARGRID ADMINISTRATION</p>
+        <h1>Manage Users & Companies</h1>
+        <p>View registered users and equipment providers.</p>
+    </div>
+</div>
+
+@if (TempData["Message"] != null)
+{
+    <div class="glass-card" style="padding:15px;">
+        @TempData["Message"]
+    </div>
+}
+
+<div class="glass-card" style="padding:25px; margin-bottom:25px;">
+    <h2>Registered Users</h2>
+
+    <div style="overflow-x:auto;">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Phone</th>
+                    <th>Role</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var user in Model.Users)
+                {
+                    <tr>
+                        <td>@user.FullName</td>
+                        <td>@user.Email</td>
+                        <td>@user.PhoneNumber</td>
+                        <td>@user.Role</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="glass-card" style="padding:25px;">
+    <h2>Registered Companies</h2>
+
+    <div style="overflow-x:auto;">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Company Name</th>
+                    <th>Owner</th>
+                    <th>Address</th>
+                    <th>Verification</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var company in Model.Companies)
+                {
+                    <tr>
+                        <td>@company.CompanyName</td>
+                        <td>@company.Owner?.FullName</td>
+                        <td>@company.PhysicalAddress</td>
+                        <td>@company.VerificationStatus</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

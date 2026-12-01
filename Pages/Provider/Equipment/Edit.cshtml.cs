@@ -33,6 +33,7 @@ public class EditModel : PageModel
 
     public string? CurrentImageUrl { get; private set; }
     public int RentedUnits { get; private set; }
+    public int InStock { get; private set; }
     public SelectList Categories { get; private set; } = null!;
 
     public class EquipmentInput
@@ -49,10 +50,10 @@ public class EditModel : PageModel
         [Required, MaxLength(1000)]
         public string Description { get; set; } = string.Empty;
 
-        [Range(0.01, 100000000), Display(Name = "Daily rate")]
+        [Range(0.01, 100000000), Display(Name = "Daily rate ($)")]
         public decimal DailyRate { get; set; }
 
-        [Range(0, 100000000), Display(Name = "Security deposit")]
+        [Range(0, 100000000), Display(Name = "Security deposit ($)")]
         public decimal SecurityDeposit { get; set; }
 
         [Range(1, 100000), Display(Name = "Total quantity")]
@@ -97,6 +98,7 @@ public class EditModel : PageModel
         };
         CurrentImageUrl = item.ImageUrl;
         RentedUnits = item.TotalQuantity - item.AvailableQuantity;
+        InStock = item.AvailableQuantity;
 
         await LoadCategoriesAsync();
         return Page();
@@ -155,6 +157,7 @@ public class EditModel : PageModel
         {
             CurrentImageUrl = item.ImageUrl;
             RentedUnits = rentedUnits;
+            InStock = item.AvailableQuantity;
             await LoadCategoriesAsync();
             return Page();
         }
@@ -167,7 +170,8 @@ public class EditModel : PageModel
         item.SecurityDeposit = Input.SecurityDeposit;
         item.TotalQuantity = Input.TotalQuantity;
         item.AvailableQuantity = Input.TotalQuantity - rentedUnits;
-        item.Status = Input.Status;
+        // Keep the Rented state in sync with stock: Available + 0 units free = Rented
+        item.Status = Input.Status == "Available" && item.AvailableQuantity == 0 ? "Rented" : Input.Status;
         item.SpecificTerms = string.IsNullOrWhiteSpace(Input.SpecificTerms) ? null : Input.SpecificTerms.Trim();
 
         if (Image is { Length: > 0 })

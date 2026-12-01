@@ -28,6 +28,8 @@ public class DetailsModel : PageModel
 
     public async Task<IActionResult> OnGetAsync(int id)
     {
+        await _booking.ExpireStaleOrdersAsync();
+
         // Scoped to the signed-in renter: someone else's order id is a 404, not a leak.
         var order = await _context.RentalOrders
             .AsNoTracking()

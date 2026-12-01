@@ -27,6 +27,11 @@ await using (var scope = app.Services.CreateAsyncScope())
     await DbInitializer.SeedAsync(context);
 }
 
+if (app.Environment.IsDevelopment())
+{
+    await DevDataSeeder.SeedAsync(app.Services);
+}
+
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {

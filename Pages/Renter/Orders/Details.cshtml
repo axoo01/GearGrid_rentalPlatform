@@ -11,8 +11,9 @@
         OrderStatuses.Approved => "Approved — collect the equipment from the provider on your start date.",
         OrderStatuses.Active => "This rental is in progress.",
         OrderStatuses.Completed => "This rental is complete.",
-        OrderStatuses.Declined => "The provider declined this request.",
+        OrderStatuses.Rejected => "The provider rejected this request.",
         OrderStatuses.Cancelled => "You cancelled this request.",
+        OrderStatuses.Expired => "The provider did not respond within 30 minutes. Your hold has been released.",
         _ => null
     };
 }
@@ -34,7 +35,11 @@
     </div>
     @if (statusNote is not null)
     {
-        <p class="muted-note">@statusNote</p>
+        <p class="@(order.OrderStatus == OrderStatuses.Expired ? "expired-note" : "muted-note")">@statusNote</p>
+    }
+    @if (order.OrderStatus == OrderStatuses.Expired)
+    {
+        <a class="glass-btn glass-btn-primary" asp-page="/Browse/Details" asp-route-id="@order.EquipmentId">Book Again</a>
     }
     @if (!string.IsNullOrWhiteSpace(order.ProviderNotes))
     {

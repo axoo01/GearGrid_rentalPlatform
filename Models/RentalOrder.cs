@@ -37,6 +37,8 @@ public class RentalOrder
     [Required]
     public string OrderStatus { get; set; } = "Pending";
 
+    public DateTime? ExpiresAt { get; set; }
+
     public string? ProviderNotes { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

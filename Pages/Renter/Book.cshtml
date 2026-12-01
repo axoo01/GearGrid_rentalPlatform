@@ -12,7 +12,7 @@
 <section class="section-block">
     <p class="eyebrow">Book equipment · Step @(quote is null ? "1" : "2") of 2</p>
     <h1 class="page-title">@(quote is null ? "Choose your dates" : "Review and accept")</h1>
-    <p class="muted-note">@item.Name from @item.Company.CompanyName · @item.DailyRate.ToString("C") / day</p>
+    <p class="muted-note">@item.Name from @item.Company.CompanyName · @((Model.Review?.DailyRate ?? item.DailyRate).ToString("C")) / day</p>
 </section>
 
 <div class="booking-layout">
@@ -49,6 +49,7 @@
             <input type="hidden" asp-for="Input.StartDate" value="@Model.Input.StartDate.ToString("yyyy-MM-dd")" />
             <input type="hidden" asp-for="Input.EndDate" value="@Model.Input.EndDate.ToString("yyyy-MM-dd")" />
             <input type="hidden" asp-for="Input.Quantity" />
+            <input type="hidden" asp-for="ReviewToken" />
 
             <h2 class="form-heading">Rental agreement</h2>
             <pre class="contract-text" tabindex="0" aria-label="Rental agreement text">@Model.ContractPreview</pre>
@@ -71,7 +72,7 @@
         <dl class="fact-list">
             <div><dt>Equipment</dt><dd>@item.Name</dd></div>
             <div><dt>Provider</dt><dd>@item.Company.CompanyName, @item.Company.City</dd></div>
-            <div><dt>Daily rate</dt><dd>@item.DailyRate.ToString("C")</dd></div>
+            <div><dt>Daily rate</dt><dd>@((Model.Review?.DailyRate ?? item.DailyRate).ToString("C"))</dd></div>
             @if (quote is not null)
             {
                 <div><dt>Dates</dt><dd>@Model.Input.StartDate.ToString("d MMM yyyy") – @Model.Input.EndDate.ToString("d MMM yyyy")</dd></div>

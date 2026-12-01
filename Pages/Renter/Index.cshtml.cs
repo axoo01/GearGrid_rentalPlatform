@@ -21,7 +21,7 @@ public class IndexModel : PageModel
         _booking = booking;
     }
 
-    /// <summary>"all", "open" (pending/approved/active) or "past" (completed/declined/cancelled).</summary>
+    /// <summary>"all", "open" (pending/approved/active) or "past" (completed/rejected/cancelled/expired).</summary>
     [BindProperty(SupportsGet = true)]
     public string Tab { get; set; } = "all";
 
@@ -38,6 +38,7 @@ public class IndexModel : PageModel
 
     public async Task OnGetAsync()
     {
+        await _booking.ExpireStaleOrdersAsync();
         var mine = _context.RentalOrders.AsNoTracking().Where(o => o.RenterUserId == CurrentUserId());
         var today = DateTime.Today;
 

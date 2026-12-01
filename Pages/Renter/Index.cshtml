@@ -83,9 +83,19 @@
                             <td data-label="Equipment">@order.Equipment.Name × @order.Quantity<br /><small class="muted-note">@order.Company.CompanyName</small></td>
                             <td data-label="Dates">@order.StartDate.ToString("d MMM") – @order.EndDate.ToString("d MMM yyyy")<br /><small class="muted-note">@order.TotalDays day(s)</small></td>
                             <td data-label="Amount">@order.TotalAmount.ToString("C")</td>
-                            <td data-label="Status"><span class="status-badge status-@order.OrderStatus.ToLowerInvariant()">@order.OrderStatus</span></td>
+                            <td data-label="Status">
+                                <span class="status-badge status-@order.OrderStatus.ToLowerInvariant()">@order.OrderStatus</span>
+                                @if (order.OrderStatus == OrderStatuses.Expired)
+                                {
+                                    <br /><small class="expired-note">The provider did not respond within 30 minutes. Your hold has been released.</small>
+                                }
+                            </td>
                             <td class="table-actions">
                                 <a asp-page="/Renter/Orders/Details" asp-route-id="@order.OrderId">Details</a>
+                                @if (order.OrderStatus == OrderStatuses.Expired)
+                                {
+                                    <a asp-page="/Browse/Details" asp-route-id="@order.EquipmentId">Book Again</a>
+                                }
                                 @if (order.OrderStatus == OrderStatuses.Pending)
                                 {
                                     <form method="post" asp-page-handler="Cancel" asp-route-id="@order.OrderId" asp-route-tab="@Model.Tab"

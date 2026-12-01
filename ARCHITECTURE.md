@@ -17,7 +17,7 @@ This document is the team’s source of truth for GearGrid’s application struc
 ## Folder Structure
 
 - `Models/`: Six domain entities — `User`, `Company`, `Category`, `Equipment`, `RentalOrder`, and `RentalAgreement`.
-- `Data/`: `ApplicationDbContext.cs` defines the EF Core model; `DbInitializer.cs` applies migrations and seeds default categories and an Admin user on startup.
+- `Data/`: `ApplicationDbContext.cs` defines the EF Core model; `DbInitializer.cs` applies migrations and seeds default categories and an Admin user on startup. `DevDataSeeder.cs` adds clearly labeled mock provider listings only in Development when no equipment exists.
 - `Services/`: Business logic and shared helpers.
 - `Pages/`: Module-isolated Razor Pages in `Account/`, `Admin/`, `Browse/`, `Provider/`, and `Renter/`, with shared UI in `Shared/`.
 
@@ -25,6 +25,7 @@ This document is the team’s source of truth for GearGrid’s application struc
 
 - `DeleteBehavior.Restrict` is configured on `Company` and `RentalOrder` foreign-key relationships to prevent SQL Server multiple-cascade-path errors.
 - Unique indexes are defined on `User.Email` and `RentalOrder.OrderReference`.
+- Pending rental orders hold requested inventory for 30 minutes. Store the UTC deadline in `RentalOrder.ExpiresAt`; expire stale orders lazily and exclude expired pending orders from date-based availability.
 - **Never alter table schemas directly in SSMS.** Update `Models/`, create a migration with `Add-Migration`, and include the generated `Migrations/` files in your changes. After pulling, apply migrations locally with `Update-Database`.
 
 ## Roles

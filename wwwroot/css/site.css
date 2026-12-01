@@ -859,6 +859,11 @@ input {
   font-size: 0.92rem;
 }
 
+.expired-note {
+  color: #8995a8;
+  font-size: 0.88rem;
+}
+
 .preserve-lines {
   white-space: pre-line;
 }
@@ -1227,8 +1232,9 @@ input {
 .status-approved,
 .status-active { color: #9be7b0; background: rgba(155, 231, 176, 0.08); }
 .status-completed { color: var(--color-accent); background: rgba(139, 233, 253, 0.08); }
-.status-declined,
+.status-rejected,
 .status-cancelled { color: #f6b7a8; background: rgba(246, 183, 168, 0.08); }
+.status-expired { color: #8995a8; background: rgba(137, 149, 168, 0.08); }
 
 button[disabled].glass-btn {
   width: 100%;

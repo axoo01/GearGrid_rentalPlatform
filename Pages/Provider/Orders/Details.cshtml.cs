@@ -1,6 +1,8 @@
+using System.Data;
 using System.Security.Claims;
 using GearGrid.Data;
 using GearGrid.Models;
+using GearGrid.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -12,13 +14,16 @@ namespace GearGrid.Pages.Provider.OrderPages;
 public class DetailsModel : PageModel
 {
     private readonly ApplicationDbContext _context;
+    private readonly BookingService _booking;
 
-    public DetailsModel(ApplicationDbContext context)
+    public DetailsModel(ApplicationDbContext context, BookingService booking)
     {
         _context = context;
+        _booking = booking;
     }
 
     public RentalOrder Order { get; private set; } = null!;
+    public int AvailableUnitsForDates { get; private set; }
 
     // Pickup instructions (approve) or the reason (decline)
     [BindProperty]
@@ -29,6 +34,7 @@ public class DetailsModel : PageModel
 
     public async Task<IActionResult> OnGetAsync(int id)
     {
+        await _booking.ExpireStaleOrdersAsync();
         var order = await FindOwnedOrderAsync(id);
         if (order is null)
         {
@@ -36,67 +42,59 @@ public class DetailsModel : PageModel
         }
 
         Order = order;
+        AvailableUnitsForDates = await _booking.GetUnitsAvailableAsync(order.Equipment, order.StartDate, order.EndDate, order.OrderId);
         return Page();
     }
 
-    // Pending -> Approved: reserves the stock
     public async Task<IActionResult> OnPostApproveAsync(int id)
     {
-        var order = await FindOwnedOrderAsync(id);
-        if (order is null)
-        {
-            return NotFound();
-        }
-
-        if (order.OrderStatus != "Pending")
-        {
-            return Back(id, "Only pending orders can be approved.");
-        }
-
-        var item = order.Equipment;
-
-        if (item.Status == "Maintenance")
-        {
-            return Back(id, "This equipment is in maintenance, so the order can't be approved.");
-        }
-
-        if (order.Quantity > item.AvailableQuantity)
-        {
-            return Back(id, $"Only {item.AvailableQuantity} unit(s) are in stock, but this order needs {order.Quantity}.");
-        }
-
         if (Notes?.Length > 1000)
         {
             return Back(id, "The note is too long (1000 characters maximum).");
         }
 
-        item.AvailableQuantity -= order.Quantity;
-        if (item.AvailableQuantity == 0)
-        {
-            item.Status = "Rented";
-        }
-
-        order.OrderStatus = "Approved";
-        order.ProviderNotes = string.IsNullOrWhiteSpace(Notes) ? null : Notes.Trim();
-
-        await _context.SaveChangesAsync();
-        return Back(id, $"Order {order.OrderReference} approved. {order.Quantity} unit(s) reserved.");
-    }
-
-    // Pending -> Rejected: a reason is required
-    public async Task<IActionResult> OnPostDeclineAsync(int id)
-    {
+        await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         var order = await FindOwnedOrderAsync(id);
         if (order is null)
         {
             return NotFound();
         }
 
-        if (order.OrderStatus != "Pending")
+        if (order.OrderStatus != OrderStatuses.Pending)
         {
-            return Back(id, "Only pending orders can be declined.");
+            return Back(id, "Only pending orders can be approved.");
         }
 
+        if (IsExpired(order))
+        {
+            order.OrderStatus = OrderStatuses.Expired;
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+            return Back(id, "This booking hold expired after 30 minutes and has been released. It can no longer be approved.");
+        }
+
+        if (order.Equipment.Status == "Maintenance")
+        {
+            return Back(id, "This equipment is in maintenance, so the order can't be approved.");
+        }
+
+        var availableUnits = await _booking.GetUnitsAvailableAsync(
+            order.Equipment, order.StartDate, order.EndDate, order.OrderId);
+        if (order.Quantity > availableUnits)
+        {
+            return Back(id, $"Only {availableUnits} unit(s) are available for those dates, but this order needs {order.Quantity}.");
+        }
+
+        order.OrderStatus = OrderStatuses.Approved;
+        order.ProviderNotes = string.IsNullOrWhiteSpace(Notes) ? null : Notes.Trim();
+
+        await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
+        return Back(id, $"Order {order.OrderReference} approved. Availability is calculated for the rental dates.");
+    }
+
+    public async Task<IActionResult> OnPostDeclineAsync(int id)
+    {
         if (string.IsNullOrWhiteSpace(Notes))
         {
             return Back(id, "Please give a reason for declining the order.");
@@ -107,10 +105,31 @@ public class DetailsModel : PageModel
             return Back(id, "The reason is too long (1000 characters maximum).");
         }
 
-        order.OrderStatus = "Rejected";
+        await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        var order = await FindOwnedOrderAsync(id);
+        if (order is null)
+        {
+            return NotFound();
+        }
+
+        if (order.OrderStatus != OrderStatuses.Pending)
+        {
+            return Back(id, "Only pending orders can be declined.");
+        }
+
+        if (IsExpired(order))
+        {
+            order.OrderStatus = OrderStatuses.Expired;
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+            return Back(id, "This booking hold expired after 30 minutes and has been released. It can no longer be declined.");
+        }
+
+        order.OrderStatus = OrderStatuses.Rejected;
         order.ProviderNotes = Notes.Trim();
 
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
         return Back(id, $"Order {order.OrderReference} declined.");
     }
 
@@ -134,7 +153,7 @@ public class DetailsModel : PageModel
         return Back(id, $"Order {order.OrderReference} is now active.");
     }
 
-    // Active -> Completed: the equipment came back, so the stock is restored
+    // Active -> Completed: the rental is closed and availability follows the date-range calculation.
     public async Task<IActionResult> OnPostCompleteAsync(int id)
     {
         var order = await FindOwnedOrderAsync(id);
@@ -148,18 +167,14 @@ public class DetailsModel : PageModel
             return Back(id, "Only active orders can be marked as completed.");
         }
 
-        var item = order.Equipment;
-        item.AvailableQuantity = Math.Min(item.TotalQuantity, item.AvailableQuantity + order.Quantity);
-        if (item.Status == "Rented" && item.AvailableQuantity > 0)
-        {
-            item.Status = "Available";
-        }
-
-        order.OrderStatus = "Completed";
+        order.OrderStatus = OrderStatuses.Completed;
 
         await _context.SaveChangesAsync();
-        return Back(id, $"Order {order.OrderReference} completed. {order.Quantity} unit(s) back in stock.");
+        return Back(id, $"Order {order.OrderReference} completed.");
     }
+
+    private static bool IsExpired(RentalOrder order) =>
+        order.ExpiresAt.HasValue && order.ExpiresAt.Value <= DateTime.UtcNow;
 
     private IActionResult Back(int id, string message)
     {

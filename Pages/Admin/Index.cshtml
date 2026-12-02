@@ -1,0 +1,61 @@
+﻿@page
+@model GearGrid.Pages.Admin.IndexModel
+
+@{
+    ViewData["Title"] = "Admin Dashboard";
+}
+
+<div class="section-heading">
+    <div>
+        <p class="eyebrow">GEARGRID ADMINISTRATION</p>
+        <h1>Admin Dashboard</h1>
+        <p>Overview of your rental platform.</p>
+    </div>
+</div>
+
+<div class="category-grid">
+
+    <div class="glass-card" style="padding:25px;">
+        <p>Total Users</p>
+        <h2>@Model.UserCount</h2>
+    </div>
+
+    <div class="glass-card" style="padding:25px;">
+        <p>Total Companies</p>
+        <h2>@Model.CompanyCount</h2>
+    </div>
+
+    <div class="glass-card" style="padding:25px;">
+        <p>Total Equipment</p>
+        <h2>@Model.EquipmentCount</h2>
+    </div>
+
+    <div class="glass-card" style="padding:25px;">
+        <p>Total Rental Orders</p>
+        <h2>@Model.OrderCount</h2>
+    </div>
+
+</div>
+
+<div class="section-block">
+    <h2>Admin Management</h2>
+
+    <div class="category-grid">
+
+        <a asp-page="/Admin/Categories" class="glass-card category-card">
+            <h3>Manage Categories</h3>
+            <p>Add, edit and delete equipment categories.</p>
+        </a>
+
+        <a asp-page="/Admin/Users" class="glass-card category-card">
+            <h3>Manage Users</h3>
+            <p>View users and registered companies.</p>
+        </a>
+
+        <a asp-page="/Admin/Orders" class="glass-card category-card">
+            <h3>Rental Orders</h3>
+            <p>View all platform rental orders.</p>
+        </a>
+
+    </div>
+</div>

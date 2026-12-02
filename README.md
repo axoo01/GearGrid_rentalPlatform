@@ -2,7 +2,7 @@
 
 ## Overview
 
-GearGrid is a multi-provider equipment and event-essentials rental platform connecting local providers with renters looking for equipment and event essentials. The existing ASP.NET Core Razor Pages application is being incrementally refactored into a Web API, with an Angular frontend planned for a later stage.
+GearGrid is a multi-provider equipment and event-essentials rental platform connecting local providers with renters looking for equipment and event essentials. Its backend is an ASP.NET Core Web API, with an Angular frontend planned as a separate stage.
 
 ## Key Features
 
@@ -12,9 +12,10 @@ GearGrid is a multi-provider equipment and event-essentials rental platform conn
 
 ## Tech Stack
 
-- ASP.NET Core 10.0 with Razor Pages retained during the transition and Web API controller/Swagger support enabled
+- ASP.NET Core 10.0 Web API with controller-based endpoints
 - Entity Framework Core 10.0 (Code-First)
-- JWT bearer authentication for `/api` routes and cookie authentication for existing Razor Pages
+- JWT-based authentication (default scheme)
+- Swagger/OpenAPI in Development; CORS for Angular at `http://localhost:4200`
 
 ## Getting Started
 
@@ -32,6 +33,16 @@ GearGrid is a multi-provider equipment and event-essentials rental platform conn
    Update-Database
    ```
 
-5. Press **F5** to build and run the application. In Development, Swagger UI is available at `/swagger`.
+5. Press **F5** to build and run the API. In Development, Swagger UI is available at `/swagger`.
 
-On startup, `DbInitializer` applies pending migrations and seeds the default equipment categories and admin account if they are not already present. Controllers, Swagger, JWT validation, and Angular CORS support are configured, but business API endpoints and token issuance are not implemented yet. Razor Pages remain available as a reference during the staged migration.
+On startup, `DbInitializer` applies pending migrations and seeds the default equipment categories and admin account if they are not already present. Development equipment mock data is added only in Development when the equipment table is empty.
+
+## API Endpoint Groups
+
+- `/api/auth` — register, login, and current-user identity.
+- `/api/equipment` — public equipment catalog, categories, and item details.
+- `/api/bookings` — renter quotes, booking creation, order history, and cancellation.
+- `/api/provider` — provider company profile, equipment, and order handling.
+- `/api/admin` — platform statistics, categories, users, companies, and orders.
+
+The backend is API-only; the previous Razor Pages interface has been removed. API controllers use explicit DTOs rather than returning EF Core entities.

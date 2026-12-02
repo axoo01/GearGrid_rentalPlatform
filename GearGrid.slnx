@@ -1,3 +1,5 @@
 <Solution>
-  <Project Path="GearGrid.csproj" />
+  <Folder Name="/GearGrid.Api/">
+    <Project Path="GearGrid.Api/GearGrid.csproj" />
+  </Folder>
 </Solution>

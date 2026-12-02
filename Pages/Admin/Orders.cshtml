@@ -1,0 +1,50 @@
+﻿@page
+@model GearGrid.Pages.Admin.OrdersModel
+@{
+    ViewData["Title"] = "Rental Orders";
+}
+
+<div class="section-heading">
+    <div>
+        <p class="eyebrow">GEARGRID ADMINISTRATION</p>
+        <h1>Rental Orders</h1>
+        <p>View all rental orders on the platform.</p>
+    </div>
+</div>
+
+<div class="glass-card" style="padding:25px;">
+    <h2>All Rental Orders</h2>
+
+    <div style="overflow-x:auto;">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Order Reference</th>
+                    <th>Equipment</th>
+                    <th>Renter</th>
+                    <th>Provider Company</th>
+                    <th>Start Date</th>
+                    <th>End Date</th>
+                    <th>Total Amount</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                @foreach (var order in Model.Orders)
+                {
+                    <tr>
+                        <td>@order.OrderReference</td>
+                        <td>@order.Equipment?.Name</td>
+                        <td>@order.Renter?.FullName</td>
+                        <td>@order.Company?.CompanyName</td>
+                        <td>@order.StartDate.ToString("dd/MM/yyyy")</td>
+                        <td>@order.EndDate.ToString("dd/MM/yyyy")</td>
+                        <td>@order.TotalAmount.ToString("N2")</td>
+                        <td>@order.OrderStatus</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

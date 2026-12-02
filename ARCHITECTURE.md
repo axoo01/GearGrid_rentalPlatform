@@ -14,7 +14,7 @@ This document is the team’s source of truth for GearGrid’s application struc
 
 - `main` is the repository's default and integration branch.
 - Create new feature branches from the latest `main` branch.
-- Do not add `Co-authored-by` trailers to commit messages unless explicitly requested by the repository owner.
+- Never include Copilot as a commit author or co-author, and never add Copilot attribution trailers. Do not add any `Co-authored-by` trailer unless explicitly requested by the repository owner.
 
 ## Folder Structure
 

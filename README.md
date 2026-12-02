@@ -2,7 +2,7 @@
 
 ## Overview
 
-GearGrid is a multi-provider equipment and event-essentials rental platform built with ASP.NET Core Razor Pages. It connects local providers with renters looking for everything from audio and lighting to tents, seating, and power.
+GearGrid is a multi-provider equipment and event-essentials rental platform connecting local providers with renters looking for equipment and event essentials. Its backend is an ASP.NET Core Web API, with an Angular frontend planned as a separate stage.
 
 ## Key Features
 
@@ -12,19 +12,37 @@ GearGrid is a multi-provider equipment and event-essentials rental platform buil
 
 ## Tech Stack
 
-- ASP.NET Core 10.0 (Razor Pages)
+- ASP.NET Core 10.0 Web API with controller-based endpoints
 - Entity Framework Core 10.0 (Code-First)
+- JWT-based authentication (default scheme)
+- Swagger/OpenAPI in Development; CORS for Angular at `http://localhost:4200`
 
 ## Getting Started
 
 1. Clone the repository and open the solution in Visual Studio.
-2. In `appsettings.json`, verify that `ConnectionStrings:DefaultConnection` points to your SQL Server instance and database.
-3. In Visual Studio's Package Manager Console, run:
+2. Set `GearGrid.Api` as the startup project. In `GearGrid.Api/appsettings.json`, verify that `ConnectionStrings:DefaultConnection` points to your SQL Server instance and database.
+3. Set a locally generated random JWT key of at least 32 bytes using user-secrets; do not put a real signing key in tracked settings:
+
+   ```powershell
+   dotnet user-secrets set "Jwt:Key" "<your locally generated secret>" --project GearGrid.Api\GearGrid.Api.csproj
+   ```
+
+4. In Visual Studio's Package Manager Console, select `GearGrid.Api` as the Default project and run:
 
    ```powershell
    Update-Database
    ```
 
-4. Press **F5** to build and run the application.
+5. Press **F5** to build and run the API. In Development, Swagger UI is available at `/swagger`.
 
-On startup, `DbInitializer` applies pending migrations and seeds the default equipment categories and admin account if they are not already present.
+On startup, `DbInitializer` applies pending migrations and seeds the default equipment categories and admin account if they are not already present. Development equipment mock data is added only in Development when the equipment table is empty.
+
+## API Endpoint Groups
+
+- `/api/auth` — register, login, and current-user identity.
+- `/api/equipment` — public equipment catalog, categories, and item details.
+- `/api/bookings` — renter quotes, booking creation, order history, and cancellation.
+- `/api/provider` — provider company profile, equipment, and order handling.
+- `/api/admin` — platform statistics, categories, users, companies, and orders.
+
+The backend is API-only; the previous Razor Pages interface has been removed. API controllers use explicit DTOs rather than returning EF Core entities.

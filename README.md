@@ -12,19 +12,26 @@ GearGrid is a multi-provider equipment and event-essentials rental platform conn
 
 ## Tech Stack
 
-- ASP.NET Core 10.0 (Razor Pages)
+- ASP.NET Core 10.0 with Razor Pages retained during the transition and Web API controller/Swagger support enabled
 - Entity Framework Core 10.0 (Code-First)
+- JWT bearer authentication for `/api` routes and cookie authentication for existing Razor Pages
 
 ## Getting Started
 
 1. Clone the repository and open the solution in Visual Studio.
 2. Set `GearGrid.Api` as the startup project. In `GearGrid.Api/appsettings.json`, verify that `ConnectionStrings:DefaultConnection` points to your SQL Server instance and database.
-3. In Visual Studio's Package Manager Console, select `GearGrid.Api` as the Default project and run:
+3. Set a locally generated random JWT key of at least 32 bytes using user-secrets; do not put a real signing key in tracked settings:
+
+   ```powershell
+   dotnet user-secrets set "Jwt:Key" "<your locally generated secret>" --project GearGrid.Api\GearGrid.Api.csproj
+   ```
+
+4. In Visual Studio's Package Manager Console, select `GearGrid.Api` as the Default project and run:
 
    ```powershell
    Update-Database
    ```
 
-4. Press **F5** to build and run the current application.
+5. Press **F5** to build and run the application. In Development, Swagger UI is available at `/swagger`.
 
-On startup, `DbInitializer` applies pending migrations and seeds the default equipment categories and admin account if they are not already present. The application project is under `GearGrid.Api/`; this directory move is a refactor stage and does not yet expose the system as a Web API or include Swagger.
+On startup, `DbInitializer` applies pending migrations and seeds the default equipment categories and admin account if they are not already present. Controllers, Swagger, JWT validation, and Angular CORS support are configured, but business API endpoints and token issuance are not implemented yet. Razor Pages remain available as a reference during the staged migration.

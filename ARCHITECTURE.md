@@ -27,7 +27,10 @@ This document is the team’s source of truth for GearGrid’s application struc
 ## Web API Refactor
 
 - Work from `refactor/web-api`, created from the latest `main` after the Admin module was merged.
-- Move and API-conversion work should be committed in small, independently verifiable stages. The current directory relocation does not yet convert Razor Pages into API endpoints or add Swagger.
+- Move and API-conversion work should be committed in small, independently verifiable stages.
+- The backend project has controller support, Development Swagger, JWT validation for `/api` routes, and an Angular CORS policy. Existing Razor Pages remain available and use cookie authentication during the transition.
+- Keep `Jwt:Key` in user-secrets or a deployment secret store; never commit signing keys. `Jwt:Issuer`, `Jwt:Audience`, and `Jwt:ExpireMinutes` are non-secret settings in `GearGrid.Api/appsettings.json`.
+- Business API endpoints and token issuance are added in later stages; Swagger currently documents the API host without those endpoints.
 - Do not add `Co-authored-by` trailers unless explicitly requested by the repository owner.
 
 ## Database & EF Core Conventions

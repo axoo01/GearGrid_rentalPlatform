@@ -60,7 +60,7 @@
                         <p class="rental-provider">Provided by @equipment.Company.CompanyName</p>
                         <div class="rental-card-footer">
                             <p class="rental-rate">@equipment.DailyRate.ToString("C") <span>/ day</span></p>
-                            <a class="glass-btn glass-btn-primary" asp-page="/Browse">View &amp; Book</a>
+                            <a class="glass-btn glass-btn-primary" asp-page="/Browse/Details" asp-route-id="@equipment.EquipmentId">View &amp; Book</a>
                         </div>
                     </div>
                 </article>

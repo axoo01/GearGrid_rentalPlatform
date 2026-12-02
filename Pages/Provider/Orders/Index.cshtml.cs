@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using GearGrid.Data;
 using GearGrid.Models;
+using GearGrid.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -11,27 +12,38 @@ namespace GearGrid.Pages.Provider.OrderPages;
 [Authorize(Roles = "Provider")]
 public class IndexModel : PageModel
 {
-    public static readonly string[] AllStatuses =
-        { "Pending", "Approved", "Active", "Completed", "Rejected", "Cancelled" };
+    public static readonly string[] HistoryStatuses =
+    {
+        OrderStatuses.Approved,
+        OrderStatuses.Active,
+        OrderStatuses.Completed,
+        OrderStatuses.Rejected,
+        OrderStatuses.Expired,
+        OrderStatuses.Cancelled
+    };
 
     private readonly ApplicationDbContext _context;
+    private readonly BookingService _booking;
 
-    public IndexModel(ApplicationDbContext context)
+    public IndexModel(ApplicationDbContext context, BookingService booking)
     {
         _context = context;
+        _booking = booking;
     }
 
     [BindProperty(SupportsGet = true)]
-    public string? Status { get; set; }
+    public string Tab { get; set; } = "incoming";
 
     public IReadOnlyList<RentalOrder> Items { get; private set; } = Array.Empty<RentalOrder>();
-    public Dictionary<string, int> Counts { get; private set; } = new();
+    public int PendingCount { get; private set; }
+    public int HistoryCount { get; private set; }
 
     [TempData]
     public string? Message { get; set; }
 
     public async Task<IActionResult> OnGetAsync()
     {
+        await _booking.ExpireStaleOrdersAsync();
         var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
         var company = await _context.Companies
@@ -48,31 +60,27 @@ public class IndexModel : PageModel
             return RedirectToPage("/Provider/Index");
         }
 
-        // Only orders for THIS company
-        var query = _context.RentalOrders
+        var companyOrders = _context.RentalOrders
             .AsNoTracking()
             .Where(o => o.CompanyId == company.CompanyId);
 
-        Counts = await query
-            .GroupBy(o => o.OrderStatus)
-            .Select(g => new { Status = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.Status, x => x.Count);
+        PendingCount = await companyOrders.CountAsync(o => o.OrderStatus == OrderStatuses.Pending);
+        HistoryCount = await companyOrders.CountAsync(o => HistoryStatuses.Contains(o.OrderStatus));
 
-        if (!string.IsNullOrEmpty(Status) && AllStatuses.Contains(Status))
+        if (Tab == "history")
         {
-            query = query.Where(o => o.OrderStatus == Status);
+            companyOrders = companyOrders.Where(o => HistoryStatuses.Contains(o.OrderStatus));
         }
         else
         {
-            Status = null;
+            Tab = "incoming";
+            companyOrders = companyOrders.Where(o => o.OrderStatus == OrderStatuses.Pending);
         }
 
-        // Pending orders first, then newest
-        Items = await query
+        Items = await companyOrders
             .Include(o => o.Renter)
             .Include(o => o.Equipment)
-            .OrderBy(o => o.OrderStatus == "Pending" ? 0 : 1)
-            .ThenByDescending(o => o.CreatedAt)
+            .OrderByDescending(o => o.CreatedAt)
             .ToListAsync();
 
         return Page();

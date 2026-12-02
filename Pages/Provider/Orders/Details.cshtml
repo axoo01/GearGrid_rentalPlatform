@@ -32,11 +32,18 @@
         <p>
             <strong>@order.Equipment.Name</strong> (@order.Equipment.SerialOrAssetCode)<br />
             Daily rate: @order.Equipment.DailyRate.ToString("C2", us)<br />
-            In stock now: <strong>@order.Equipment.AvailableQuantity</strong> of @order.Equipment.TotalQuantity unit(s)
+            @if (order.OrderStatus == "Pending")
+            {
+                <text>Available for these dates: <strong>@Model.AvailableUnitsForDates</strong> of @order.Equipment.TotalQuantity unit(s)</text>
+            }
         </p>
-        @if (order.OrderStatus == "Pending" && order.Quantity > order.Equipment.AvailableQuantity)
+        @if (order.OrderStatus == "Pending" && order.Equipment.Status == "Maintenance")
         {
-            <p><strong>Warning:</strong> this order needs @order.Quantity unit(s), but only @order.Equipment.AvailableQuantity are in stock, so it can't be approved right now.</p>
+            <p><strong>Warning:</strong> this equipment is currently in maintenance and can't be approved.</p>
+        }
+        else if (order.OrderStatus == "Pending" && order.Quantity > Model.AvailableUnitsForDates)
+        {
+            <p><strong>Warning:</strong> this order needs @order.Quantity unit(s), but only @Model.AvailableUnitsForDates are available for the requested dates.</p>
         }
 
         <h2>Booking</h2>

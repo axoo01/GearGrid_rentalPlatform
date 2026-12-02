@@ -1,0 +1,115 @@
+@page "{id:int}"
+@model GearGrid.Pages.Provider.OrderPages.DetailsModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Order " + Model.Order.OrderReference;
+    var us = CultureInfo.GetCultureInfo("en-US");   // prices always shown in dollars
+    var order = Model.Order;
+}
+
+<section class="section-block">
+    <p class="eyebrow">Provider</p>
+    <h1>Order @order.OrderReference</h1>
+
+    @if (!string.IsNullOrEmpty(Model.Message))
+    {
+        <div class="glass-card" style="padding: 1rem; margin: 1rem 0;">@Model.Message</div>
+    }
+
+    <div class="glass-card" style="padding: 1.25rem; margin: 1rem 0;">
+        <p><strong>Status:</strong> @order.OrderStatus</p>
+        <p><strong>Placed:</strong> @order.CreatedAt.ToString("dd MMM yyyy HH:mm") UTC</p>
+
+        <h2>Renter</h2>
+        <p>
+            @order.Renter.FullName<br />
+            @order.Renter.PhoneNumber<br />
+            @order.Renter.Email<br />
+            ID / Passport: @(string.IsNullOrEmpty(order.Renter.NationalIdOrPassport) ? "not provided" : order.Renter.NationalIdOrPassport)
+        </p>
+
+        <h2>Equipment</h2>
+        <p>
+            <strong>@order.Equipment.Name</strong> (@order.Equipment.SerialOrAssetCode)<br />
+            Daily rate: @order.Equipment.DailyRate.ToString("C2", us)<br />
+            @if (order.OrderStatus == "Pending")
+            {
+                <text>Available for these dates: <strong>@Model.AvailableUnitsForDates</strong> of @order.Equipment.TotalQuantity unit(s)</text>
+            }
+        </p>
+        @if (order.OrderStatus == "Pending" && order.Equipment.Status == "Maintenance")
+        {
+            <p><strong>Warning:</strong> this equipment is currently in maintenance and can't be approved.</p>
+        }
+        else if (order.OrderStatus == "Pending" && order.Quantity > Model.AvailableUnitsForDates)
+        {
+            <p><strong>Warning:</strong> this order needs @order.Quantity unit(s), but only @Model.AvailableUnitsForDates are available for the requested dates.</p>
+        }
+
+        <h2>Booking</h2>
+        <p>
+            Quantity: @order.Quantity<br />
+            From @order.StartDate.ToString("dd MMM yyyy") to @order.EndDate.ToString("dd MMM yyyy") (@order.TotalDays day(s))<br />
+            Security deposit: @order.Equipment.SecurityDeposit.ToString("C2", us)<br />
+            <strong>Total: @order.TotalAmount.ToString("C2", us)</strong>
+        </p>
+
+        @if (!string.IsNullOrEmpty(order.ProviderNotes))
+        {
+            <h2>Your note</h2>
+            <p>@order.ProviderNotes</p>
+        }
+
+        @if (order.RentalAgreement is not null)
+        {
+            <h2>Rental agreement</h2>
+            <p>
+                Accepted by the renter on @order.RentalAgreement.AcceptedAt.ToString("dd MMM yyyy HH:mm") UTC
+            </p>
+            <pre style="white-space: pre-wrap;">@order.RentalAgreement.ContractSnapshotText</pre>
+        }
+    </div>
+
+    @switch (order.OrderStatus)
+    {
+        case "Pending":
+            <div class="glass-card" style="padding: 1.25rem; margin: 1rem 0;">
+                <h2>Approve</h2>
+                <form method="post" asp-page-handler="Approve" asp-route-id="@order.OrderId">
+                    <div class="form-field">
+                        <label for="approveNotes">Pickup instructions (optional)</label>
+                        <textarea id="approveNotes" name="Notes" class="glass-input" rows="3"
+                                  placeholder="Where and when to collect the equipment"></textarea>
+                    </div>
+                    <button type="submit" class="glass-btn glass-btn-primary">Approve order</button>
+                </form>
+            </div>
+            <div class="glass-card" style="padding: 1.25rem; margin: 1rem 0;">
+                <h2>Decline</h2>
+                <form method="post" asp-page-handler="Decline" asp-route-id="@order.OrderId">
+                    <div class="form-field">
+                        <label for="declineNotes">Reason (required)</label>
+                        <textarea id="declineNotes" name="Notes" class="glass-input" rows="3" required></textarea>
+                    </div>
+                    <button type="submit" class="glass-btn">Decline order</button>
+                </form>
+            </div>
+            break;
+
+        case "Approved":
+            <form method="post" asp-page-handler="Activate" asp-route-id="@order.OrderId">
+                <button type="submit" class="glass-btn glass-btn-primary">Mark as active (handed over)</button>
+            </form>
+            break;
+
+        case "Active":
+            <form method="post" asp-page-handler="Complete" asp-route-id="@order.OrderId">
+                <button type="submit" class="glass-btn glass-btn-primary">Mark as completed (returned)</button>
+            </form>
+            break;
+    }
+
+    <p style="margin-top: 1rem;">
+        <a asp-page="/Provider/Orders/Index" class="glass-btn">Back to orders</a>
+    </p>
+</section>

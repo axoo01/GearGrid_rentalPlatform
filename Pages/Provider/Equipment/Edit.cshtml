@@ -9,10 +9,13 @@
         <p class="eyebrow">Provider</p>
         <h1>Edit equipment</h1>
 
-        @if (Model.RentedUnits > 0)
-        {
-            <p class="account-intro">@Model.RentedUnits unit(s) are currently rented out.</p>
-        }
+        <p class="account-intro">
+            In stock now: <strong>@Model.InStock</strong> unit(s).
+            @if (Model.RentedUnits > 0)
+            {
+                <text>@Model.RentedUnits currently rented out.</text>
+            }
+        </p>
 
         <form method="post" enctype="multipart/form-data" class="account-form">
             <div asp-validation-summary="ModelOnly" class="validation-summary" role="alert"></div>

@@ -238,6 +238,9 @@ namespace GearGrid.Migrations
                     b.Property<int>("EquipmentId")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("OrderReference")
                         .IsRequired()
                         .HasMaxLength(30)

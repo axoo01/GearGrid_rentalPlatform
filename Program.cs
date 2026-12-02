@@ -1,4 +1,5 @@
 using GearGrid.Data;
+using GearGrid.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,6 +17,7 @@ builder.Services.AddAuthorization();
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+builder.Services.AddScoped<BookingService>();
 
 var app = builder.Build();
 
@@ -23,6 +25,11 @@ await using (var scope = app.Services.CreateAsyncScope())
 {
     var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
     await DbInitializer.SeedAsync(context);
+}
+
+if (app.Environment.IsDevelopment())
+{
+    await DevDataSeeder.SeedAsync(app.Services);
 }
 
 // Configure the HTTP request pipeline.

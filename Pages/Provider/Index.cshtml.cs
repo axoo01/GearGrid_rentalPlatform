@@ -20,6 +20,12 @@ public class IndexModel : PageModel
 
     public Company Company { get; private set; } = null!;
 
+    // Stock summary shown on the dashboard
+    public int ItemCount { get; private set; }
+    public int UnitsInStock { get; private set; }
+    public int TotalUnits { get; private set; }
+    public int PendingOrders { get; private set; }
+
     public async Task<IActionResult> OnGetAsync()
     {
         var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
@@ -35,6 +41,22 @@ public class IndexModel : PageModel
         }
 
         Company = company;
+
+        if (company.VerificationStatus == "Approved")
+        {
+            // Everything is filtered by THIS company's id
+            var stock = _context.Equipment
+                .AsNoTracking()
+                .Where(e => e.CompanyId == company.CompanyId);
+
+            ItemCount = await stock.CountAsync();
+            UnitsInStock = await stock.SumAsync(e => e.AvailableQuantity);
+            TotalUnits = await stock.SumAsync(e => e.TotalQuantity);
+
+            PendingOrders = await _context.RentalOrders
+                .CountAsync(o => o.CompanyId == company.CompanyId && o.OrderStatus == "Pending");
+        }
+
         return Page();
     }
 }

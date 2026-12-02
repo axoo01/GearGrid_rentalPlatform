@@ -50,10 +50,10 @@ public class CreateModel : PageModel
         [Required, MaxLength(1000)]
         public string Description { get; set; } = string.Empty;
 
-        [Range(0.01, 100000000), Display(Name = "Daily rate")]
+        [Range(0.01, 100000000), Display(Name = "Daily rate ($)")]
         public decimal DailyRate { get; set; }
 
-        [Range(0, 100000000), Display(Name = "Security deposit")]
+        [Range(0, 100000000), Display(Name = "Security deposit ($)")]
         public decimal SecurityDeposit { get; set; }
 
         [Range(1, 100000), Display(Name = "Total quantity")]

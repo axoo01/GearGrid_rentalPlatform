@@ -107,15 +107,13 @@ public class BookingService
         return null;
     }
 
-    /// <summary>
-    /// Units that can still be booked for the date range: the lower of the provider's
-    /// available quantity and the total minus units held by overlapping open orders.
-    /// </summary>
-    public async Task<int> GetUnitsAvailableAsync(Equipment equipment, DateTime start, DateTime end)
+    /// <summary>Units remaining for a date range after overlapping, non-expired orders are counted.</summary>
+    public async Task<int> GetUnitsAvailableAsync(Equipment equipment, DateTime start, DateTime end, int? excludeOrderId = null)
     {
         var now = DateTime.UtcNow;
         var reserved = await _context.RentalOrders
             .Where(o => o.EquipmentId == equipment.EquipmentId
+                     && (!excludeOrderId.HasValue || o.OrderId != excludeOrderId.Value)
                      && (o.OrderStatus == OrderStatuses.Pending
                             ? !o.ExpiresAt.HasValue || o.ExpiresAt > now
                             : o.OrderStatus == OrderStatuses.Approved || o.OrderStatus == OrderStatuses.Active)
@@ -123,7 +121,7 @@ public class BookingService
                      && o.EndDate >= start.Date)
             .SumAsync(o => (int?)o.Quantity) ?? 0;
 
-        return Math.Max(0, Math.Min(equipment.AvailableQuantity, equipment.TotalQuantity - reserved));
+        return Math.Max(0, equipment.TotalQuantity - reserved);
     }
 
     public Task<int> ExpireStaleOrdersAsync()

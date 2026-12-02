@@ -13,6 +13,7 @@ This document is the team’s source of truth for GearGrid’s application struc
 
 - `main` is the repository's default and integration branch.
 - Create new feature branches from the latest `main` branch.
+- Do not add `Co-authored-by` trailers to commit messages unless explicitly requested by the repository owner.
 
 ## Folder Structure
 

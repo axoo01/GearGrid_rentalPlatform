@@ -1,7 +1,0 @@
-﻿@page
-@model IndexModel
-@{
-    ViewData["Title"] = "Rent equipment for every occasion";
-}
-
-@await Component.InvokeAsync("HomepageContent", new { featuredEquipment = Model.FeaturedEquipment, hasEquipmentListings = Model.HasEquipmentListings })

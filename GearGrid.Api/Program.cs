@@ -1,8 +1,6 @@
 using System.Text;
 using GearGrid.Data;
 using GearGrid.Services;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -22,8 +20,8 @@ var jwtAudience = builder.Configuration["Jwt:Audience"]
     ?? throw new InvalidOperationException("Configure Jwt:Audience.");
 
 // Add services to the container.
-builder.Services.AddRazorPages();
 builder.Services.AddControllers();
+builder.Services.AddProblemDetails();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
@@ -48,25 +46,7 @@ builder.Services.AddCors(options => options.AddPolicy("AllowAngularClient", poli
         .AllowAnyMethod()
         .AllowCredentials()));
 
-builder.Services.AddAuthentication(options =>
-    {
-        options.DefaultScheme = "GearGridAuthentication";
-        options.DefaultAuthenticateScheme = "GearGridAuthentication";
-        options.DefaultChallengeScheme = "GearGridAuthentication";
-        options.DefaultSignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
-    })
-    .AddPolicyScheme("GearGridAuthentication", "Cookie for Razor Pages and JWT for API", options =>
-    {
-        options.ForwardDefaultSelector = context =>
-            context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase)
-                ? JwtBearerDefaults.AuthenticationScheme
-                : CookieAuthenticationDefaults.AuthenticationScheme;
-    })
-    .AddCookie(CookieAuthenticationDefaults.AuthenticationScheme, options =>
-    {
-        options.LoginPath = "/Account/Login";
-        options.AccessDeniedPath = "/Account/AccessDenied";
-    })
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(JwtBearerDefaults.AuthenticationScheme, options =>
     {
         options.TokenValidationParameters = new TokenValidationParameters
@@ -107,7 +87,7 @@ if (app.Environment.IsDevelopment())
 }
 else
 {
-    app.UseExceptionHandler("/Error");
+    app.UseExceptionHandler();
     // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
@@ -121,8 +101,5 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
-app.MapStaticAssets();
-app.MapRazorPages()
-   .WithStaticAssets();
 
 app.Run();

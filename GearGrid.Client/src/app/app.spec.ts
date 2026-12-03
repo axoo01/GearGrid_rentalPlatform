@@ -1,6 +1,9 @@
-import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { App } from './app';
+import { seedSession } from './testing/auth-testing';
 
 describe('App', () => {
   beforeEach(async () => {
@@ -8,7 +11,7 @@ describe('App', () => {
     document.documentElement.removeAttribute('data-theme');
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter([])],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
   });
 
@@ -52,5 +55,58 @@ describe('App', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     await fixture.whenStable();
     expect(menu.getAttribute('aria-expanded')).toBe('false');
+  });
+});
+
+describe('Navbar links by role', () => {
+  async function renderAs(role?: 'Renter' | 'Provider' | 'Admin'): Promise<ComponentFixture<App>> {
+    localStorage.clear();
+    if (role) {
+      seedSession(role);
+    }
+    TestBed.configureTestingModule({
+      imports: [App],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    return fixture;
+  }
+
+  const linkLabels = (fixture: ComponentFixture<App>) =>
+    [...(fixture.nativeElement as HTMLElement).querySelectorAll('.nav__link')].map((link) => link.textContent?.trim());
+  const actionsText = (fixture: ComponentFixture<App>) =>
+    (fixture.nativeElement as HTMLElement).querySelector('.nav__actions')?.textContent ?? '';
+
+  it('anonymous: Browse plus Log in / Sign up', async () => {
+    const fixture = await renderAs();
+    expect(linkLabels(fixture)).toEqual(['Browse']);
+    expect(actionsText(fixture)).toContain('Log in');
+    expect(actionsText(fixture)).toContain('Sign up');
+  });
+
+  it('renter: Browse and My rentals', async () => {
+    expect(linkLabels(await renderAs('Renter'))).toEqual(['Browse', 'My rentals']);
+  });
+
+  it('provider: Dashboard, Equipment and Orders', async () => {
+    expect(linkLabels(await renderAs('Provider'))).toEqual(['Dashboard', 'Equipment', 'Orders']);
+  });
+
+  it('admin: Admin only, with the user name and a working Log out', async () => {
+    const fixture = await renderAs('Admin');
+    const element = fixture.nativeElement as HTMLElement;
+    expect(linkLabels(fixture)).toEqual(['Admin']);
+    expect(element.querySelector('.nav__user-name')?.textContent).toContain('Aline');
+
+    const logout = [...element.querySelectorAll<HTMLButtonElement>('.nav__actions button')].find(
+      (button) => button.textContent?.trim() === 'Log out',
+    )!;
+    logout.click();
+    await fixture.whenStable();
+
+    expect(localStorage.getItem('gg.auth.session')).toBeNull();
+    expect(linkLabels(fixture)).toEqual(['Browse']);
+    expect(actionsText(fixture)).toContain('Log in');
   });
 });

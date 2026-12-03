@@ -12,12 +12,13 @@
 
     <div class="nav__panel" id="nav-panel">
       <ul class="nav__links" role="list">
-        @for (link of links; track link.path) {
+        @for (link of links(); track link.path) {
           <li>
             <a
               class="nav__link"
               [routerLink]="link.path"
               routerLinkActive="nav__link--active"
+              [routerLinkActiveOptions]="{ exact: !!link.exact }"
               ariaCurrentWhenActive="page"
             >{{ link.label }}</a>
           </li>
@@ -25,8 +26,16 @@
       </ul>
 
       <div class="nav__actions">
-        <a class="btn btn--ghost" routerLink="/login">Log in</a>
-        <a class="btn btn--primary" routerLink="/register">Sign up</a>
+        @if (auth.currentUser(); as user) {
+          <span class="nav__user" [title]="user.email">
+            <span class="nav__user-name">{{ firstName() }}</span>
+            <span class="nav__user-role">{{ user.role }}</span>
+          </span>
+          <button type="button" class="btn" (click)="logout()">Log out</button>
+        } @else {
+          <a class="btn btn--ghost" routerLink="/login">Log in</a>
+          <a class="btn btn--primary" routerLink="/register">Sign up</a>
+        }
       </div>
     </div>
 

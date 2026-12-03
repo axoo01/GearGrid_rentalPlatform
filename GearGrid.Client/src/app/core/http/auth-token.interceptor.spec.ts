@@ -1,48 +1,75 @@
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
 import { API_BASE_URL } from '../config/api.config';
-import { TokenStorage } from '../auth/token-storage';
+import { AuthService } from '../auth/auth.service';
+import { TEST_API, seedSession } from '../../testing/auth-testing';
 import { authTokenInterceptor } from './auth-token.interceptor';
 
 describe('authTokenInterceptor', () => {
   let http: HttpClient;
   let backend: HttpTestingController;
-  let apiBaseUrl: string;
 
-  beforeEach(() => {
-    localStorage.clear();
+  function setup(): void {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(withInterceptors([authTokenInterceptor])), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(withInterceptors([authTokenInterceptor])),
+        provideHttpClientTesting(),
+      ],
     });
     http = TestBed.inject(HttpClient);
     backend = TestBed.inject(HttpTestingController);
-    apiBaseUrl = TestBed.inject(API_BASE_URL);
-  });
+  }
 
+  beforeEach(() => localStorage.clear());
   afterEach(() => backend.verify());
 
   it('points at the local API by default', () => {
-    expect(apiBaseUrl).toBe('http://localhost:5249/api');
+    setup();
+    expect(TestBed.inject(API_BASE_URL)).toBe(TEST_API);
   });
 
-  it('adds the bearer token to API requests', () => {
-    TestBed.inject(TokenStorage).set('abc.def.ghi');
-    http.get(`${apiBaseUrl}/auth/me`).subscribe();
-    const request = backend.expectOne(`${apiBaseUrl}/auth/me`);
-    expect(request.request.headers.get('Authorization')).toBe('Bearer abc.def.ghi');
+  it('adds the bearer token to API requests when signed in', () => {
+    seedSession('Renter');
+    setup();
+    http.get(`${TEST_API}/bookings/my`).subscribe();
+    const request = backend.expectOne(`${TEST_API}/bookings/my`);
+    expect(request.request.headers.get('Authorization')).toBe('Bearer token-renter');
     request.flush({});
   });
 
-  it('does not send the token to other origins or when signed out', () => {
-    TestBed.inject(TokenStorage).set('abc.def.ghi');
+  it('never sends the token to other origins, nor when signed out', () => {
+    seedSession('Renter');
+    setup();
     http.get('https://example.com/data').subscribe();
-    backend.expectOne('https://example.com/data').flush({});
+    expect(backend.expectOne('https://example.com/data').request.headers.has('Authorization')).toBe(false);
+  });
 
-    TestBed.inject(TokenStorage).clear();
-    http.get(`${apiBaseUrl}/equipment`).subscribe();
-    const request = backend.expectOne(`${apiBaseUrl}/equipment`);
-    expect(request.request.headers.has('Authorization')).toBe(false);
-    request.flush({});
+  it('clears the session and redirects to /login with returnUrl on a 401', () => {
+    seedSession('Renter');
+    setup();
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'url', 'get').mockReturnValue('/rentals');
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    let status = 0;
+
+    http.get(`${TEST_API}/bookings/my`).subscribe({ error: (error) => (status = error.status) });
+    backend.expectOne(`${TEST_API}/bookings/my`).flush({}, { status: 401, statusText: 'Unauthorized' });
+
+    expect(status).toBe(401);
+    expect(TestBed.inject(AuthService).isAuthenticated()).toBe(false);
+    expect(navigate).toHaveBeenCalledWith(['/login'], { queryParams: { returnUrl: '/rentals' } });
+  });
+
+  it('leaves login failures (401 without a token) to the form', () => {
+    setup();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+
+    http.post(`${TEST_API}/auth/login`, {}).subscribe({ error: () => undefined });
+    backend.expectOne(`${TEST_API}/auth/login`).flush({}, { status: 401, statusText: 'Unauthorized' });
+
+    expect(navigate).not.toHaveBeenCalled();
   });
 });

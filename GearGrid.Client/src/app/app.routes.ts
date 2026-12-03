@@ -1,4 +1,7 @@
 import { Routes } from '@angular/router';
+import { guestGuard, roleGuard } from './core/auth/auth.guards';
+
+const placeholder = () => import('./pages/placeholder/placeholder').then((m) => m.Placeholder);
 
 export const routes: Routes = [
   {
@@ -6,6 +9,64 @@ export const routes: Routes = [
     title: 'GearGrid · Rent event equipment',
     loadComponent: () => import('./pages/home/home').then((m) => m.Home),
   },
-  // Feature routes (browse, auth, renter, provider, admin) are added in their own branches.
+  {
+    path: 'login',
+    title: 'Log in · GearGrid',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./pages/auth/login/login').then((m) => m.Login),
+  },
+  {
+    path: 'register',
+    title: 'Create account · GearGrid',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./pages/auth/register/register').then((m) => m.Register),
+  },
+
+  // Placeholders until each feature checkpoint replaces them; the guards are already final.
+  {
+    path: 'browse',
+    title: 'Browse equipment · GearGrid',
+    loadComponent: placeholder,
+    data: { heading: 'Find equipment', note: 'The catalog arrives in the next checkpoint.' },
+  },
+  {
+    path: 'rentals',
+    title: 'My rentals · GearGrid',
+    canActivate: [roleGuard('Renter')],
+    loadComponent: placeholder,
+    data: { eyebrow: 'Renter', heading: 'My rentals', note: 'Your bookings will appear here.' },
+  },
+  {
+    path: 'provider',
+    canActivate: [roleGuard('Provider')],
+    children: [
+      {
+        path: '',
+        title: 'Provider dashboard · GearGrid',
+        loadComponent: placeholder,
+        data: { eyebrow: 'Provider', heading: 'Dashboard', note: 'Company status and quick actions.' },
+      },
+      {
+        path: 'equipment',
+        title: 'My equipment · GearGrid',
+        loadComponent: placeholder,
+        data: { eyebrow: 'Provider', heading: 'My equipment', note: 'Manage your listings here.' },
+      },
+      {
+        path: 'orders',
+        title: 'Orders · GearGrid',
+        loadComponent: placeholder,
+        data: { eyebrow: 'Provider', heading: 'Orders', note: 'Incoming requests and history.' },
+      },
+    ],
+  },
+  {
+    path: 'admin',
+    title: 'Admin · GearGrid',
+    canActivate: [roleGuard('Admin')],
+    loadComponent: placeholder,
+    data: { eyebrow: 'Admin', heading: 'Platform admin', note: 'Stats, categories, users, companies and orders.' },
+  },
+
   { path: '**', redirectTo: '' },
 ];

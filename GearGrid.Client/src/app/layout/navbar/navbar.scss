@@ -98,7 +98,25 @@ svg {
 
 .nav__actions {
   display: flex;
+  align-items: center;
   gap: var(--space-2);
+}
+
+.nav__user {
+  display: grid;
+  padding-inline: var(--space-2);
+  line-height: 1.2;
+  text-align: right;
+
+  &-name {
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-semibold);
+  }
+
+  &-role {
+    color: var(--text-tertiary);
+    font-size: var(--fs-xs);
+  }
 }
 
 /* Mobile: links + actions collapse into a panel below the bar */

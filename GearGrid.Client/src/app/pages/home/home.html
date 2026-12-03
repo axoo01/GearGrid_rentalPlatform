@@ -7,7 +7,7 @@
     </p>
     <div class="hero__cta">
       <a class="btn btn--primary" routerLink="/browse">Find equipment</a>
-      <a class="btn" routerLink="/register">List your gear</a>
+      <a class="btn" routerLink="/register" [queryParams]="{ role: 'Provider' }">List your gear</a>
     </div>
   </div>
 

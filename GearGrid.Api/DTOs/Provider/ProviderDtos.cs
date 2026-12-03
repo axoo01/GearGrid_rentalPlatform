@@ -71,6 +71,10 @@ public sealed class EquipmentUpsertRequest
     [Range(1, 100000)]
     public int TotalQuantity { get; set; } = 1;
 
+    /// <summary>
+    /// Update only: Available or Maintenance. "Rented" (as returned by GET) is accepted and means Available.
+    /// Ignored on create, where new items start as Available.
+    /// </summary>
     public string? Status { get; set; }
     public string? SpecificTerms { get; set; }
     public IFormFile? Image { get; set; }
@@ -87,16 +91,14 @@ public sealed class ProviderEquipmentDto
     public decimal DailyRate { get; set; }
     public decimal SecurityDeposit { get; set; }
     public int TotalQuantity { get; set; }
+
+    /// <summary>Units not reserved by Pending, Approved or Active orders today.</summary>
     public int AvailableQuantity { get; set; }
+
+    /// <summary>Available, Maintenance, or Rented (Available but every unit is reserved today).</summary>
     public string Status { get; set; } = string.Empty;
     public string? SpecificTerms { get; set; }
     public string? ImageUrl { get; set; }
-}
-
-public sealed class ProviderOrdersDto
-{
-    public IReadOnlyList<ProviderOrderDto> Incoming { get; set; } = Array.Empty<ProviderOrderDto>();
-    public IReadOnlyList<ProviderOrderDto> History { get; set; } = Array.Empty<ProviderOrderDto>();
 }
 
 public sealed class ProviderOrderDto

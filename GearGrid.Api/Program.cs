@@ -1,7 +1,10 @@
 using System.Text;
+using System.Text.Json;
 using GearGrid.Data;
 using GearGrid.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
@@ -20,7 +23,30 @@ var jwtAudience = builder.Configuration["Jwt:Audience"]
     ?? throw new InvalidOperationException("Configure Jwt:Audience.");
 
 // Add services to the container.
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        // Automatic 400s: camelCase every error key ("dailyRate", "items[0].name") for JSON and
+        // multipart/form-data requests alike, so keys match Angular form control names.
+        options.InvalidModelStateResponseFactory = context =>
+        {
+            var problem = context.HttpContext.RequestServices
+                .GetRequiredService<ProblemDetailsFactory>()
+                .CreateValidationProblemDetails(context.HttpContext, context.ModelState);
+            var camelCased = problem.Errors.ToDictionary(
+                entry => string.Join('.', entry.Key.Split('.').Select(JsonNamingPolicy.CamelCase.ConvertName)),
+                entry => entry.Value);
+            problem.Errors.Clear();
+            foreach (var (key, messages) in camelCased)
+            {
+                problem.Errors[key] = messages;
+            }
+
+            return new BadRequestObjectResult(problem) { ContentTypes = { "application/problem+json" } };
+        };
+    });
+
+// Every error response is RFC 7807 ProblemDetails (application/problem+json) with a traceId.
 builder.Services.AddProblemDetails();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
@@ -80,6 +106,8 @@ if (app.Environment.IsDevelopment())
 }
 
 // Configure the HTTP request pipeline.
+// Unhandled exceptions become ProblemDetails: in Development the developer exception page emits ProblemDetails
+// JSON (with exception details) for non-HTML clients; elsewhere UseExceptionHandler emits a generic 500.
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -91,6 +119,9 @@ else
     // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
+
+// Body-less error responses (401/403 from JWT auth, unmatched routes, 405) get a ProblemDetails body too.
+app.UseStatusCodePages();
 
 app.UseHttpsRedirection();
 

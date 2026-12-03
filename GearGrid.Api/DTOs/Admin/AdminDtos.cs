@@ -19,6 +19,13 @@ public sealed class CategoryRequest
     public string? Description { get; set; }
 }
 
+/// <summary>Body for company approve (notes optional) and reject (notes required, shown to the provider).</summary>
+public sealed class CompanyReviewRequest
+{
+    [MaxLength(1000)]
+    public string? Notes { get; set; }
+}
+
 public sealed class AdminCategoryDto
 {
     public int CategoryId { get; set; }

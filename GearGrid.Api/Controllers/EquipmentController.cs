@@ -1,4 +1,5 @@
 using GearGrid.Data;
+using GearGrid.DTOs.Common;
 using GearGrid.DTOs.Equipment;
 using GearGrid.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -7,14 +8,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GearGrid.Controllers;
 
-[ApiController]
 [Route("api/[controller]")]
 [AllowAnonymous]
-public sealed class EquipmentController : ControllerBase
+public sealed class EquipmentController : ApiControllerBase
 {
-    private const int DefaultPageSize = 12;
-    private const int MaximumPageSize = 100;
-
     private readonly ApplicationDbContext _context;
     private readonly BookingService _booking;
 
@@ -24,8 +21,15 @@ public sealed class EquipmentController : ControllerBase
         _booking = booking;
     }
 
+    /// <summary>
+    /// Public catalog of bookable equipment. <c>page</c> and <c>pageSize</c> are clamped (page &gt;= 1,
+    /// pageSize 1..50); a page past the end returns empty items. <c>sort</c>: newest (default),
+    /// price-asc, price-desc, name. <c>availableQuantity</c> is the number of units free today.
+    /// </summary>
     [HttpGet]
-    public async Task<ActionResult<EquipmentListResponse>> GetEquipment(
+    [ProducesResponseType(typeof(PagedResult<EquipmentListItemDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<PagedResult<EquipmentListItemDto>>> GetEquipment(
         [FromQuery] string? keyword,
         [FromQuery] int? categoryId,
         [FromQuery] string? city,
@@ -34,17 +38,22 @@ public sealed class EquipmentController : ControllerBase
         [FromQuery] bool inStockOnly = true,
         [FromQuery] string sort = "newest",
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = DefaultPageSize,
+        [FromQuery] int pageSize = Paging.DefaultPageSize,
         CancellationToken cancellationToken = default)
     {
-        if (minPrice < 0 || maxPrice < 0 || (minPrice.HasValue && maxPrice.HasValue && minPrice > maxPrice))
+        if (minPrice < 0)
         {
-            return BadRequest(new { message = "Price filters must be non-negative and minimum price cannot exceed maximum price." });
+            return FieldProblem("minPrice", "Minimum price can't be negative.");
         }
 
-        if (page < 1 || pageSize < 1 || pageSize > MaximumPageSize)
+        if (maxPrice < 0)
         {
-            return BadRequest(new { message = $"Page must be positive and pageSize must be between 1 and {MaximumPageSize}." });
+            return FieldProblem("maxPrice", "Maximum price can't be negative.");
+        }
+
+        if (minPrice.HasValue && maxPrice.HasValue && minPrice > maxPrice)
+        {
+            return FieldProblem("minPrice", "Minimum price can't exceed maximum price.");
         }
 
         var query = _booking.BookableEquipment().AsNoTracking();
@@ -79,9 +88,12 @@ public sealed class EquipmentController : ControllerBase
             query = query.Where(item => item.DailyRate <= maxPrice.Value);
         }
 
+        var today = DateTime.Today;
         if (inStockOnly)
         {
-            query = query.Where(item => item.AvailableQuantity > 0);
+            var reservedToday = _booking.ReservingOrders(today, today);
+            query = query.Where(item => item.TotalQuantity >
+                (reservedToday.Where(order => order.EquipmentId == item.EquipmentId).Sum(order => (int?)order.Quantity) ?? 0));
         }
 
         query = sort switch
@@ -89,51 +101,35 @@ public sealed class EquipmentController : ControllerBase
             "price-asc" => query.OrderBy(item => item.DailyRate).ThenBy(item => item.Name),
             "price-desc" => query.OrderByDescending(item => item.DailyRate).ThenBy(item => item.Name),
             "name" => query.OrderBy(item => item.Name),
-            "newest" => query.OrderByDescending(item => item.EquipmentId),
             _ => query.OrderByDescending(item => item.EquipmentId)
         };
 
-        var totalResults = await query.CountAsync(cancellationToken);
-        var totalPages = Math.Max(1, (int)Math.Ceiling(totalResults / (double)pageSize));
-        page = Math.Min(page, totalPages);
-
-        var equipment = await query
+        var result = await query
             .Include(item => item.Category)
             .Include(item => item.Company)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync(cancellationToken);
+            .ToPagedResultAsync(new PageRequest(page, pageSize), cancellationToken);
 
-        var items = new List<EquipmentListItemDto>(equipment.Count);
-        foreach (var item in equipment)
-        {
-            items.Add(new EquipmentListItemDto
-            {
-                EquipmentId = item.EquipmentId,
-                Name = item.Name,
-                Description = item.Description,
-                CategoryName = item.Category.CategoryName,
-                CompanyName = item.Company.CompanyName,
-                City = item.Company.City,
-                DailyRate = item.DailyRate,
-                SecurityDeposit = item.SecurityDeposit,
-                TotalQuantity = item.TotalQuantity,
-                AvailableQuantity = await _booking.GetUnitsAvailableAsync(item, DateTime.Today, DateTime.Today),
-                ImageUrl = item.ImageUrl
-            });
-        }
+        var reserved = await _booking.GetReservedUnitsAsync(
+            result.Items.Select(item => item.EquipmentId).ToList(), today, today, cancellationToken);
 
-        return Ok(new EquipmentListResponse
+        return Ok(result.Select(item => new EquipmentListItemDto
         {
-            Items = items,
-            TotalResults = totalResults,
-            Page = page,
-            PageSize = pageSize,
-            TotalPages = totalPages
-        });
+            EquipmentId = item.EquipmentId,
+            Name = item.Name,
+            Description = item.Description,
+            CategoryName = item.Category.CategoryName,
+            CompanyName = item.Company.CompanyName,
+            City = item.Company.City,
+            DailyRate = item.DailyRate,
+            SecurityDeposit = item.SecurityDeposit,
+            TotalQuantity = item.TotalQuantity,
+            AvailableQuantity = Math.Max(0, item.TotalQuantity - reserved.GetValueOrDefault(item.EquipmentId)),
+            ImageUrl = item.ImageUrl
+        }));
     }
 
     [HttpGet("categories")]
+    [ProducesResponseType(typeof(IReadOnlyList<CategoryDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<CategoryDto>>> GetCategories(CancellationToken cancellationToken)
     {
         var categories = await _context.Categories
@@ -149,7 +145,37 @@ public sealed class EquipmentController : ControllerBase
         return Ok(categories);
     }
 
+    /// <summary>
+    /// Sorted, distinct cities that currently have bookable equipment (approved companies, items not in
+    /// maintenance). Use it to populate the catalog city filter; pass a value back as <c>?city=</c>.
+    /// </summary>
+    [HttpGet("cities")]
+    [ProducesResponseType(typeof(IReadOnlyList<string>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<string>>> GetCities(CancellationToken cancellationToken)
+    {
+        var cities = await _booking.BookableEquipment()
+            .AsNoTracking()
+            .Select(item => item.Company.City.Trim())
+            .Where(city => city != "")
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        // Sort and de-duplicate in memory with a culture-invariant, case-insensitive comparer so
+        // "kigali" and "Kigali" don't appear twice regardless of the database collation.
+        return Ok(cities
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .ToList());
+    }
+
+    /// <summary>
+    /// One bookable item. Pass both <c>startDate</c> and <c>endDate</c> to get <c>availableQuantity</c>
+    /// for that rental period; otherwise it is the number of units free today.
+    /// </summary>
     [HttpGet("{id:int}")]
+    [ProducesResponseType(typeof(EquipmentDetailDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<EquipmentDetailDto>> GetEquipmentById(
         int id,
         [FromQuery] DateTime? startDate,
@@ -158,7 +184,7 @@ public sealed class EquipmentController : ControllerBase
     {
         if (startDate.HasValue != endDate.HasValue)
         {
-            return BadRequest(new { message = "Provide both startDate and endDate to check availability for a rental period." });
+            return BadRequestProblem("Provide both startDate and endDate to check availability for a rental period.");
         }
 
         var item = await _booking.BookableEquipment()
@@ -169,7 +195,7 @@ public sealed class EquipmentController : ControllerBase
 
         if (item is null)
         {
-            return NotFound();
+            return NotFoundProblem("This equipment doesn't exist or isn't available to book.");
         }
 
         var start = startDate ?? DateTime.Today;
@@ -177,7 +203,7 @@ public sealed class EquipmentController : ControllerBase
         var validationError = BookingService.ValidateRequest(start, end, 1, DateTime.Today);
         if (validationError is not null)
         {
-            return BadRequest(new { message = validationError });
+            return BadRequestProblem(validationError);
         }
 
         var availableQuantity = await _booking.GetUnitsAvailableAsync(item, start, end);

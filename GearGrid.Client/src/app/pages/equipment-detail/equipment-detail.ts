@@ -4,6 +4,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { catchError, debounceTime, distinctUntilChanged, map, of, startWith, switchMap } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
+import { validateRange } from '../../core/booking/rental-rules';
 import { inclusiveDays, isDateOnly, todayDateOnly } from '../../core/dates';
 import { EquipmentDetail as Detail, EquipmentListItem } from '../../core/equipment/equipment.models';
 import { EquipmentService } from '../../core/equipment/equipment.service';
@@ -12,8 +13,6 @@ import { CategoryIcon } from '../../shared/category-icon/category-icon';
 import { EquipmentCard } from '../../shared/equipment-card/equipment-card';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 
-/** Matches BookingService.MaxRentalDays on the API. */
-export const MAX_RENTAL_DAYS = 90;
 export const AVAILABILITY_DEBOUNCE_MS = 300;
 
 type Loaded<T> = { status: 'loading' } | { status: 'ready'; data: T } | { status: 'error'; code: number; message: string };
@@ -199,21 +198,4 @@ export class EquipmentDetailPage {
       void this.router.navigate(['/login'], { queryParams: { returnUrl: this.bookingUrl() } });
     }
   }
-}
-
-/** Client-side mirror of BookingService.ValidateRequest, so most mistakes never hit the API. */
-export function validateRange(startDate: string, endDate: string, today: string): string | null {
-  if (!isDateOnly(startDate) || !isDateOnly(endDate)) {
-    return 'Choose both a start and an end date.';
-  }
-  if (startDate < today) {
-    return "The start date can't be in the past.";
-  }
-  if (endDate < startDate) {
-    return 'The end date must be on or after the start date.';
-  }
-  if (inclusiveDays(startDate, endDate) > MAX_RENTAL_DAYS) {
-    return `Rentals can be booked for at most ${MAX_RENTAL_DAYS} days.`;
-  }
-  return null;
 }

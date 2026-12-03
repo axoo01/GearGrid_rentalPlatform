@@ -197,3 +197,58 @@ select.input {
     }
   }
 }
+
+/* Stat tile (dashboards) */
+.stat {
+  padding: var(--space-4) var(--space-5);
+
+  p {
+    color: var(--text-secondary);
+    font-size: var(--fs-sm);
+  }
+
+  strong {
+    display: block;
+    margin-top: var(--space-1);
+    font-size: var(--fs-xl);
+  }
+}
+
+/* Monospace reference code (order references, asset codes) */
+.ref {
+  display: inline-block;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-sm);
+  background: var(--glass-bg-thin);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+
+/* Segmented tabs (filters such as All / Open / Past) */
+.tabs {
+  display: inline-flex;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg-thin);
+
+  &__tab {
+    padding: var(--space-1) var(--space-4);
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-semibold);
+    cursor: pointer;
+
+    &--active {
+      background: var(--glass-bg-hover);
+      box-shadow: var(--glass-inner-glow);
+      color: var(--text-primary);
+    }
+  }
+}

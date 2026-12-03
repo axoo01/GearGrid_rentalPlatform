@@ -173,3 +173,24 @@ kbd,
     scroll-behavior: auto !important;
   }
 }
+
+/* Print (e.g. "Print agreement"): content only. Light token values apply via _tokens.scss. */
+@media print {
+  app-navbar,
+  .footer,
+  .skip-link {
+    display: none !important;
+  }
+
+  body {
+    background: none;
+  }
+
+  .glass {
+    border-color: currentColor;
+    background: none;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

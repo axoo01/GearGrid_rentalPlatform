@@ -8,7 +8,8 @@ import { toDateOnly } from '../../core/dates';
 import { authTokenInterceptor } from '../../core/http/auth-token.interceptor';
 import { TEST_API, seedSession } from '../../testing/auth-testing';
 import { detail, page, wait } from '../../testing/equipment-testing';
-import { AVAILABILITY_DEBOUNCE_MS, EquipmentDetailPage, validateRange } from './equipment-detail';
+import { validateRange } from '../../core/booking/rental-rules';
+import { AVAILABILITY_DEBOUNCE_MS, EquipmentDetailPage } from './equipment-detail';
 
 describe('Equipment details page', () => {
   let harness: RouterTestingHarness;

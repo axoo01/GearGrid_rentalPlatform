@@ -43,72 +43,9 @@
   }
 }
 
-.receipt {
+.hero__receipt {
   justify-self: center;
   width: min(100%, 400px);
-  padding: var(--space-5);
-  background: var(--paper-bg);
-  box-shadow: var(--paper-shadow);
-  color: var(--paper-text);
-  transform: rotate(-1.5deg);
-  /* Perforated bottom edge; only the mask alpha matters, so any opaque token works. */
-  mask: radial-gradient(circle 5px at 50% 100%, transparent 98%, var(--paper-bg)) 0 0 / 14px 100%;
-
-  &__head {
-    display: flex;
-    justify-content: space-between;
-    padding-bottom: var(--space-3);
-    border-bottom: 1px dashed var(--paper-rule);
-    color: var(--paper-text-muted);
-    font-family: var(--font-mono);
-    font-size: var(--fs-xs);
-  }
-
-  &__title {
-    margin-top: var(--space-3);
-    font-weight: var(--fw-semibold);
-  }
-
-  &__sub,
-  &__foot {
-    color: var(--paper-text-muted);
-    font-size: var(--fs-xs);
-  }
-
-  &__rows {
-    display: grid;
-    gap: var(--space-2);
-    margin: var(--space-4) 0;
-    font-size: var(--fs-sm);
-
-    div {
-      display: flex;
-      justify-content: space-between;
-    }
-
-    dt {
-      color: var(--paper-text-muted);
-    }
-
-    dd {
-      margin: 0;
-      font-family: var(--font-mono);
-    }
-  }
-
-  &__total {
-    padding-top: var(--space-3);
-    border-top: 1px dashed var(--paper-rule);
-    font-weight: var(--fw-semibold);
-
-    dt {
-      color: var(--paper-text);
-    }
-
-    dd {
-      color: var(--paper-accent);
-    }
-  }
 }
 
 .featured-skeleton {

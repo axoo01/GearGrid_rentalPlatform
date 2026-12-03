@@ -38,15 +38,19 @@ export const routes: Routes = [
     path: 'bookings/new/:id',
     title: 'Book equipment · GearGrid',
     canActivate: [roleGuard('Renter')],
-    loadComponent: placeholder,
-    data: { eyebrow: 'Renter', heading: 'Book equipment', note: 'The booking flow (quote, agreement, confirm) arrives in Checkpoint 4.' },
+    loadComponent: () => import('./pages/booking-flow/booking-flow').then((m) => m.BookingFlow),
+  },
+  {
+    path: 'bookings/:id',
+    title: 'Booking details · GearGrid',
+    canActivate: [roleGuard('Renter')],
+    loadComponent: () => import('./pages/booking-detail/booking-detail').then((m) => m.BookingDetail),
   },
   {
     path: 'rentals',
     title: 'My rentals · GearGrid',
     canActivate: [roleGuard('Renter')],
-    loadComponent: placeholder,
-    data: { eyebrow: 'Renter', heading: 'My rentals', note: 'Your bookings will appear here.' },
+    loadComponent: () => import('./pages/rentals/rentals').then((m) => m.Rentals),
   },
   {
     path: 'provider',

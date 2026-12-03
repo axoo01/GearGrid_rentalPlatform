@@ -130,6 +130,7 @@ Paginated endpoints accept `page` (default 1) and `pageSize` (default 12) and re
 - Orders store the rental amount (`totalAmount`) but not the deposit; the deposit agreed at booking is only in the agreement text. Showing it as a field needs a schema migration.
 - `EquipmentDetailDto` has no provider contact details (address, phone, email, description) or company id. The details page shows company name, city and terms, and says contact details are shared after approval (they are on `BookingOrderDto`).
 - `GET /api/equipment` has no company filter, so "More from this provider" searches by `keyword=<companyName>` and filters client-side by exact company name.
+- `CreateBookingRequest` has no notes field, so renters can't add a message to a booking request; the client sends only `snapshotToken` and `acceptTerms`.
 
 ## Security & Configuration
 
@@ -166,8 +167,8 @@ The Angular client adapts the team's proposed layout into a translucent "liquid 
 | Text | `--text-primary`, `--text-secondary`, `--text-tertiary`, `--text-on-accent` | white 94% / 68% / 52% | ink 92% / 66% / 62% |
 | Accent (amber) | `--accent-primary`, `-hover`, `-press`, `--accent-soft`, `--focus-ring` | `#f5a83c` | `#e08e1b` (contrast-adjusted) |
 | Inputs | `--input-bg`, `--input-border`, `--input-border-focus`, `--input-placeholder` | white 5% / 12% | white 70% / ink 14% |
-| Status | `--status-{pending,approved,active,completed,rejected,cancelled,expired,maintenance}` (+ `-bg`), `--danger` | amber, green, blue, zinc, red, zinc, orange | darker equivalents |
-| Paper | `--paper-bg`, `--paper-text`, `--paper-text-muted`, `--paper-rule`, `--paper-accent`, `--paper-shadow` | `#f4eee2` | `#fffaf0` |
+| Status | `--status-{pending,approved,active,completed,rejected,cancelled,expired,maintenance}` (+ `-bg`), `--danger`, `--text-on-danger` | amber, green, blue, zinc, red, zinc, orange | darker equivalents |
+| Paper | `--paper-bg`, `--paper-text`, `--paper-text-muted`, `--paper-rule`, `--paper-accent`, `--paper-shadow`, `--paper-drop-shadow` (filter for the perforated receipt) | `#f4eee2` | `#fffaf0` |
 | Type | `--font-sans`, `--font-display`, `--font-mono`, `--fs-xs … --fs-hero`, `--fw-*`, `--tracking-tight` | Inter / SF Pro fallback, JetBrains Mono | same |
 | Space & radius | `--space-1 … --space-8` (4–64px), `--radius-sm/md/lg/xl/pill` (10/14/22/28/999px), `--container-max` (1152px) | | |
 | Motion | `--ease-spring`, `--ease-out`, `--dur-fast/base/slow` (140/240/420ms) | | |

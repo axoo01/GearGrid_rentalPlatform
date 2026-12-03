@@ -1,0 +1,88 @@
+// Unencapsulated (projected content needs these styles); every selector is scoped to app-receipt.
+app-receipt {
+  display: block;
+  filter: var(--paper-drop-shadow);
+}
+
+app-receipt.receipt-host--tilted {
+  transform: rotate(-1.5deg);
+}
+
+app-receipt .receipt {
+  padding: var(--space-5) var(--space-5) var(--space-6);
+  background: var(--paper-bg);
+  color: var(--paper-text);
+  /* Perforated bottom edge. Only the mask's alpha matters, so any opaque token works. */
+  mask:
+    radial-gradient(circle 5px at 50% 100%, transparent 98%, var(--paper-bg)) 0 0 / 14px 100%;
+}
+
+/* Layout helpers for projected content */
+app-receipt {
+  .receipt__head {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-bottom: var(--space-3);
+    border-bottom: 1px dashed var(--paper-rule);
+    color: var(--paper-text-muted);
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+  }
+
+  .receipt__title {
+    margin-top: var(--space-3);
+    font-size: var(--fs-lg);
+    font-weight: var(--fw-semibold);
+  }
+
+  .receipt__sub,
+  .receipt__foot {
+    color: var(--paper-text-muted);
+    font-size: var(--fs-xs);
+  }
+
+  .receipt__rows {
+    display: grid;
+    gap: var(--space-2);
+    margin: var(--space-4) 0;
+    font-size: var(--fs-sm);
+
+    > div {
+      display: flex;
+      justify-content: space-between;
+      gap: var(--space-3);
+    }
+
+    dt {
+      color: var(--paper-text-muted);
+    }
+
+    dd {
+      margin: 0;
+      font-family: var(--font-mono);
+      text-align: right;
+    }
+  }
+
+  .receipt__total {
+    padding-top: var(--space-3);
+    border-top: 1px dashed var(--paper-rule);
+    font-weight: var(--fw-semibold);
+
+    dt {
+      color: var(--paper-text);
+    }
+
+    dd {
+      color: var(--paper-accent);
+      font-size: var(--fs-lg);
+    }
+  }
+
+  .receipt__link {
+    color: inherit;
+    text-decoration-color: var(--paper-rule);
+    text-underline-offset: 3px;
+  }
+}

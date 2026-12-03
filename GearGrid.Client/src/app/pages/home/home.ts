@@ -8,12 +8,13 @@ import { EquipmentListItem } from '../../core/equipment/equipment.models';
 import { EquipmentService } from '../../core/equipment/equipment.service';
 import { EquipmentCard } from '../../shared/equipment-card/equipment-card';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
+import { Receipt } from '../../shared/receipt/receipt';
 
 type Featured = { status: 'loading' } | { status: 'ready'; items: EquipmentListItem[] } | { status: 'error' };
 
 @Component({
   selector: 'app-home',
-  imports: [ReactiveFormsModule, RouterLink, EquipmentCard, MoneyPipe],
+  imports: [ReactiveFormsModule, RouterLink, EquipmentCard, MoneyPipe, Receipt],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })

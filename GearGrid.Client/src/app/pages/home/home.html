@@ -13,7 +13,7 @@
   </div>
 
   @let quote = exampleQuote;
-  <aside class="receipt" aria-label="Example quote">
+  <app-receipt class="hero__receipt" [tilted]="true" role="img" aria-label="Example quote for banquet chairs, total due RF200,000">
     <div class="receipt__head">
       <span>Example quote</span>
       <span>GG-261213-······</span>
@@ -27,7 +27,7 @@
       <div class="receipt__total"><dt>Total due</dt><dd>{{ quote.daily * quote.days + quote.deposit | money }}</dd></div>
     </dl>
     <p class="receipt__foot">Sent to the provider for approval</p>
-  </aside>
+  </app-receipt>
 </section>
 
 <section class="container section" aria-labelledby="featured-title">

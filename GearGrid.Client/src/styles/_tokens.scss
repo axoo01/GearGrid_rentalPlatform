@@ -71,6 +71,7 @@
   --status-maintenance-bg: var(--status-pending-bg);
   --danger: #ff6b6b;
   --danger-bg: rgba(255, 107, 107, 0.12);
+  --text-on-danger: #1a1204;
 
   /* "Paper" receipt — the deliberate non-glass surface for quotes and bookings */
   --paper-bg: #f4eee2;
@@ -79,6 +80,8 @@
   --paper-rule: rgba(31, 26, 18, 0.18);
   --paper-accent: #a8620a;
   --paper-shadow: 0 18px 50px -12px rgba(0, 0, 0, 0.6);
+  /* For filter: drop-shadow() on a wrapper, so the shadow follows the perforated (masked) edge */
+  --paper-drop-shadow: drop-shadow(0 16px 22px rgba(0, 0, 0, 0.5));
 
   /* Typography */
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
@@ -126,7 +129,8 @@
   --z-overlay: 200;
 }
 
-[data-theme='light'] {
+// Light theme values, shared by [data-theme='light'] and print.
+@mixin light-theme {
   color-scheme: light;
 
   --bg-base: #f3f4f7;
@@ -166,9 +170,23 @@
   --status-cancelled: #71717a;
   --status-expired: #c2410c;
   --danger: #dc2626;
+  --text-on-danger: #ffffff;
 
   --paper-bg: #fffaf0;
   --paper-shadow: 0 16px 40px -14px rgba(15, 20, 30, 0.25);
+  --paper-drop-shadow: drop-shadow(0 12px 18px rgba(15, 20, 30, 0.18));
+}
+
+[data-theme='light'] {
+  @include light-theme;
+}
+
+/* Printing always uses the light (ink-on-paper) token values, whatever the screen theme. */
+@media print {
+  :root,
+  [data-theme='light'] {
+    @include light-theme;
+  }
 }
 
 @media (min-width: 768px) {

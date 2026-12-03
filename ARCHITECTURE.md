@@ -8,42 +8,169 @@ This document is the team’s source of truth for GearGrid’s application struc
 - Entity Framework Core 10.0 using the Code-First workflow.
 - SQL Server database: `GearGridDB`.
 - JWT-based authentication is the API's default authentication scheme.
+- Angular standalone frontend (`GearGrid.Client`, planned) served at `http://localhost:4200`; the API runs at `http://localhost:5249` (`http` launch profile).
 - NuGet warnings `NU1902;NU1903` are suppressed in `GearGrid.Api/GearGrid.Api.csproj`.
 
 ## Branch Baseline
 
 - `main` is the repository's default and integration branch.
-- Create new feature branches from the latest `main` branch.
-- Never include Copilot as a commit author or co-author, and never add Copilot attribution trailers. Do not add any `Co-authored-by` trailer unless explicitly requested by the repository owner.
+- Create new feature branches from the latest `main` branch (`feature/...`, `fix/...`), one task per branch.
+- Never include Copilot or any AI assistant as a commit author or co-author, and never add attribution trailers. Do not add any `Co-authored-by` trailer unless explicitly requested by the repository owner.
 
 ## Folder Structure
 
-- `GearGrid.Api/`: Pure ASP.NET Core Web API project containing domain models, EF Core data access and migrations, services, configuration, controllers, and static equipment images. The legacy Razor Pages UI has been removed; Angular is a separate frontend stage.
+- `GearGrid.Api/`: Pure ASP.NET Core Web API project containing domain models, EF Core data access and migrations, services, configuration, controllers, and static equipment images.
 - `GearGrid.Api/Models/`: Six domain entities — `User`, `Company`, `Category`, `Equipment`, `RentalOrder`, and `RentalAgreement`.
 - `GearGrid.Api/Data/`: `ApplicationDbContext.cs` defines the EF Core model; `DbInitializer.cs` applies migrations and seeds default categories and an Admin user on startup. `DevDataSeeder.cs` adds clearly labeled mock provider listings only in Development when no equipment exists.
-- `GearGrid.Api/Services/`: Business logic and shared helpers.
-- `GearGrid.Api/Controllers/`: API endpoint groups: `auth`, `equipment`, `bookings`, `provider`, and `admin`.
-- `GearGrid.Api/DTOs/`: Explicit request and response contracts, grouped by API feature.
+- `GearGrid.Api/Services/`: Business logic and shared helpers. `BookingService` owns pricing, availability, order references, booking creation and stale-order expiry; `OrderStatuses` holds the order status constants.
+- `GearGrid.Api/Controllers/`: API endpoint groups `auth`, `equipment`, `bookings`, `provider`, `admin`. All derive from `ApiControllerBase` (ProblemDetails helpers, `CurrentUserId()`, filter normalization).
+- `GearGrid.Api/DTOs/`: Explicit request and response contracts, grouped by feature. `DTOs/Common/PagedResult.cs` holds the shared paging contract.
 - `GearGrid.Api/Migrations/`: EF Core schema migrations and model snapshot.
+- `GearGrid.Client/` (planned): Angular frontend. TypeScript models must mirror the C# DTOs 1:1 (camelCase JSON).
 
-## Web API Refactor
+## API Conventions
 
-- Work from `refactor/web-api`, created from the latest `main` after the Admin module was merged.
-- The backend is a pure Web API with Development Swagger and CORS configured for the Angular client at `http://localhost:4200`.
-- API groups: `/api/auth` for registration/login/current identity; `/api/equipment` for public catalog; `/api/bookings` for renter quotes and orders; `/api/provider` for provider company, equipment, and order management; `/api/admin` for platform administration.
+- **JSON:** camelCase property names. Controllers never return EF entities, only DTOs.
+- **Errors:** every error is RFC 7807 ProblemDetails (`application/problem+json`) with a `traceId`, including 401/403 from JWT auth, 404/405 route misses and unhandled exceptions. Read `detail` for the message. 400 validation failures are `ValidationProblemDetails` whose `errors` map uses **camelCase field keys** (matching Angular form control names) for JSON and multipart requests alike. Use `ApiControllerBase` helpers (`BadRequestProblem`, `NotFoundProblem`, `ConflictProblem`, `FieldProblem`) instead of anonymous `{ message }` objects.
+- **Status codes:** 200 OK, 201 Created (with `Location`), 204 No Content, 400 validation/bad input, 401 not signed in, 403 wrong role, 404 not found (or not owned by the caller), 409 business-rule conflict (wrong state, no availability, duplicate, company not approved).
+- **Documentation:** every action declares `[ProducesResponseType]` for its success and error responses; Swagger UI is at `/swagger` in Development.
+- **Dates:** server timestamps (`createdAt`, `expiresAt`, `acceptedAt`, `verifiedAt`, and the auth token's `expiresAt`) are UTC and serialize with a trailing `Z`. Rental `startDate`/`endDate` are calendar dates sent as `yyyy-MM-ddT00:00:00` with no time zone; treat them as local dates. Rental days are inclusive (same-day pickup and return = 1 day), max 90 days.
+- **Optional bodies:** order/company approve and reject accept an empty body (`POST` with no content); reject requires `notes`.
+
+### Pagination: `PagedResult<T>`
+
+Paginated endpoints accept `page` (default 1) and `pageSize` (default 12) and return:
+
+```json
+{ "items": [], "page": 1, "pageSize": 12, "totalCount": 0, "totalPages": 0 }
+```
+
+- Out-of-range input is **clamped silently**: `page >= 1`, `pageSize` within `1..50`.
+- A `page` greater than `totalPages` returns an empty `items` array (with the real `totalCount`/`totalPages`).
+- Lists are always deterministically ordered (a unique tiebreaker after the main sort key).
+- Filter values (`status`, `role`) are case-insensitive; an unknown value returns 400 with a field error.
+
+### Availability
+
+- Availability is always computed from orders: units reserved by unexpired `Pending`, `Approved` and `Active` orders overlapping the requested dates (`BookingService.ReservingOrders`). `Equipment.AvailableQuantity` is a legacy column that bookings never update; do not use it.
+- Catalog and provider lists report `availableQuantity` for today; `GET /api/equipment/{id}?startDate&endDate` reports it for a rental period.
+- Equipment `status` is stored as `Available` or `Maintenance`. Provider responses show `Rented` when an `Available` item has no units free today; sending `Rented` back on update means `Available`.
+- A provider cannot lower `totalQuantity` below the peak number of units reserved on any single day from today on.
+
+## API Routes
+
+`[R]` Renter, `[P]` Provider, `[A]` Admin, `[*]` any signed-in user, otherwise anonymous. `Paged` = returns `PagedResult<T>`.
+
+### `/api/auth`
+
+| Method | Route | Notes |
+|---|---|---|
+| POST | `/register` | `RegisterRequest` (role `Renter` or `Provider`) → 201 `AuthResponse` |
+| POST | `/login` | `LoginRequest` → `AuthResponse`; 401 on bad credentials |
+| GET | `/me` `[*]` | `CurrentUserDto` |
+
+### `/api/equipment` (public)
+
+| Method | Route | Notes |
+|---|---|---|
+| GET | `/` | Paged `EquipmentListItemDto`. Filters: `keyword`, `categoryId`, `city`, `minPrice`, `maxPrice`, `inStockOnly` (default true), `sort` = `newest` \| `price-asc` \| `price-desc` \| `name` |
+| GET | `/categories` | `CategoryDto[]` |
+| GET | `/cities` | `string[]`: sorted, distinct cities with bookable equipment (approved companies, not in maintenance) |
+| GET | `/{id}` | `EquipmentDetailDto`; optional `startDate` + `endDate` for period availability |
+
+### `/api/bookings` `[R]`
+
+| Method | Route | Notes |
+|---|---|---|
+| POST | `/quote` | `QuoteRequest` → `QuoteResponse` with agreement text and a `snapshotToken` valid 30 min |
+| POST | `/` | `CreateBookingRequest` (`snapshotToken`, `acceptTerms`) → 201 `BookingOrderDto`; order is `Pending` with a 30-min hold (`expiresAt`) |
+| GET | `/my` | Paged `BookingOrderDto`, newest first. `status` = `open` (Pending, Approved, Active) \| `past` (Completed, Rejected, Cancelled, Expired) |
+| GET | `/my/summary` | `BookingSummaryDto`: `awaitingProvider`, `upcomingAndActive`, `totalBookings`, `confirmedSpend`, `nextUp` |
+| GET | `/{id}` | `BookingOrderDto` (includes provider contact details, `providerNotes`, agreement text) |
+| POST | `/{id}/cancel` | 204; 409 unless `Pending` |
+
+### `/api/provider` `[P]`
+
+| Method | Route | Notes |
+|---|---|---|
+| GET | `/company` | `CompanyDto`; 404 = no profile yet |
+| POST | `/company` | `CompanyUpsertRequest` → 201 created / 200 updated. Editing a `Rejected` profile resubmits it as `Pending` |
+| GET | `/equipment` | `ProviderEquipmentDto[]` (not paged); 404 no company, 409 company not approved |
+| GET | `/equipment/{id}` | `ProviderEquipmentDto` |
+| POST | `/equipment` | `multipart/form-data` `EquipmentUpsertRequest` (+ optional `image`, jpg/png/webp ≤ 2 MB) → 201 |
+| PUT | `/equipment/{id}` | `multipart/form-data`; `status` = `Available` \| `Maintenance` |
+| DELETE | `/equipment/{id}` | 204; 409 if the item has any orders (use `Maintenance` instead) |
+| GET | `/orders` | Paged `ProviderOrderDto`. `status` = `pending` (default) \| `history` (Approved, Active, Completed, Rejected, Cancelled, Expired) |
+| POST | `/orders/{id}/approve` | Optional body `{ notes }` → `ProviderOrderDto` |
+| POST | `/orders/{id}/reject` | Body `{ notes }` required → `ProviderOrderDto` |
+| POST | `/orders/{id}/activate` | `Approved` → `Active` |
+| POST | `/orders/{id}/complete` | `Active` → `Completed` |
+
+### `/api/admin` `[A]`
+
+| Method | Route | Notes |
+|---|---|---|
+| GET | `/stats` | `AdminStatsDto` |
+| GET / POST | `/categories` | `AdminCategoryDto[]` / `CategoryRequest` → 201 |
+| PUT / DELETE | `/categories/{id}` | Update; delete returns 409 while equipment uses the category |
+| GET | `/users` | Paged `AdminUserDto`. `role` = `Renter` \| `Provider` \| `Admin`; `search` matches name or email |
+| GET | `/companies` | Paged `AdminCompanyDto`. `status` = `Pending` \| `Approved` \| `Rejected` |
+| POST | `/companies/{id}/approve` | Optional body `{ notes }` → `AdminCompanyDto` |
+| POST | `/companies/{id}/reject` | Body `{ notes }` required (stored as `adminNotes`) → `AdminCompanyDto` |
+| GET | `/orders` | Paged `AdminOrderDto`. `status` = any order status |
+
+### Status Values
+
+- Order: `Pending` → `Approved` → `Active` → `Completed`; or `Rejected` (provider), `Cancelled` (renter, while Pending), `Expired` (Pending hold lapsed after 30 minutes).
+- Company verification: `Pending`, `Approved`, `Rejected`.
+- Equipment: `Available`, `Maintenance` (stored); `Rented` (derived, provider responses only).
+
+### Known Gaps
+
+- Orders store the rental amount (`totalAmount`) but not the deposit; the deposit agreed at booking is only in the agreement text. Showing it as a field needs a schema migration.
+
+## Security & Configuration
+
 - Keep `Jwt:Key` in user-secrets or a deployment secret store; never commit signing keys. `Jwt:Issuer`, `Jwt:Audience`, and `Jwt:ExpireMinutes` are non-secret settings in `GearGrid.Api/appsettings.json`.
-- Do not add `Co-authored-by` trailers unless explicitly requested by the repository owner.
+- CORS allows `http://localhost:4200`. Call the API on `http://localhost:5249`; under the `https` launch profile, `UseHttpsRedirection` would redirect HTTP calls, which breaks CORS preflight.
 
 ## Database & EF Core Conventions
 
 - `DeleteBehavior.Restrict` is configured on `Company` and `RentalOrder` foreign-key relationships to prevent SQL Server multiple-cascade-path errors.
 - Unique indexes are defined on `User.Email` and `RentalOrder.OrderReference`.
-- Pending rental orders hold requested inventory for 30 minutes. Store the UTC deadline in `RentalOrder.ExpiresAt`; expire stale orders lazily and exclude expired pending orders from date-based availability.
+- Timestamp columns (`CreatedAt`, `ExpiresAt`, `AcceptedAt`, `VerifiedAt`) are stored as UTC and read back with `DateTimeKind.Utc` via value converters in `ApplicationDbContext` (no schema change).
+- Pending rental orders hold requested inventory for 30 minutes. Store the UTC deadline in `RentalOrder.ExpiresAt`; expire stale orders lazily (before order lists and lookups) and exclude expired pending orders from date-based availability.
 - **Never alter table schemas directly in SSMS.** Update `GearGrid.Api/Models/`, create a migration with `Add-Migration`, and include the generated `GearGrid.Api/Migrations/` files in your changes. After pulling, apply migrations locally with `Update-Database` using `GearGrid.Api` as the default project.
 
 ## Roles
 
-The supported user roles are `Renter`, `Provider`, and `Admin`.
+The supported user roles are `Renter`, `Provider`, and `Admin`. Self-registration allows `Renter` and `Provider` only.
+
+## Frontend Design System: Apple-Inspired Liquid Glass
+
+The Angular client adapts the team's proposed layout into a translucent "liquid glass" look with **Dark Mode (default)** and **Light Mode**.
+
+- **Theming:** tokens are CSS custom properties on `:root` (dark) and overridden on `[data-theme="light"]`. The choice is persisted in `localStorage` and toggled from the navbar. Component styles use tokens only, never hard-coded hex colors.
+- **Glass surfaces:** `background: var(--glass-bg)`, `backdrop-filter: var(--glass-blur)`, 1px `var(--glass-border)`, a specular inset highlight (`--glass-inner-glow`) and soft depth (`--glass-shadow`), over an ambient gradient page background (`--bg-gradient`). Honor `prefers-reduced-transparency` (opaque `--glass-bg-thick`) and `prefers-reduced-motion`.
+- **The receipt ("paper") card** for quotes and bookings is a deliberate non-glass surface using the `--paper-*` tokens.
+- **Status pills** map API status strings 1:1 to `--status-<lowercase status>` / `--status-<status>-bg` tokens.
+
+| Group | Tokens | Dark (default) | Light |
+|---|---|---|---|
+| Background | `--bg-base`, `--bg-ambient-1/2`, `--bg-gradient` | `#0b0c10` + amber/indigo glows | `#f3f4f7` + stronger glows |
+| Glass | `--glass-bg-thin`, `--glass-bg`, `--glass-bg-thick`, `--glass-bg-hover` | white at 4% / 7% / `rgba(22,24,30,.72)` / 10% | white at 45% / 62% / 80% / 78% |
+| Glass edges | `--glass-border`, `--glass-highlight`, `--glass-inner-glow` | white 10% / 18% | ink 8% / white 95% |
+| Blur & depth | `--glass-blur-sm/-/-lg` (12/24/40px + saturate), `--glass-shadow`, `--glass-shadow-lg`, `--scrim` | deep black shadows | soft ink shadows |
+| Text | `--text-primary`, `--text-secondary`, `--text-tertiary`, `--text-on-accent` | white 94% / 68% / 52% | ink 92% / 66% / 56% |
+| Accent (amber) | `--accent-primary`, `-hover`, `-press`, `--accent-soft`, `--focus-ring` | `#f5a83c` | `#e08e1b` (contrast-adjusted) |
+| Inputs | `--input-bg`, `--input-border`, `--input-border-focus`, `--input-placeholder` | white 5% / 12% | white 70% / ink 14% |
+| Status | `--status-{pending,approved,active,completed,rejected,cancelled,expired,maintenance}` (+ `-bg`), `--danger` | amber, green, blue, zinc, red, zinc, orange | darker equivalents |
+| Paper | `--paper-bg`, `--paper-text`, `--paper-text-muted`, `--paper-rule`, `--paper-accent`, `--paper-shadow` | `#f4eee2` | `#fffaf0` |
+| Type | `--font-sans`, `--font-display`, `--font-mono`, `--fs-xs … --fs-hero`, `--fw-*`, `--tracking-tight` | Inter / SF Pro fallback, JetBrains Mono | same |
+| Space & radius | `--space-1 … --space-8` (4–64px), `--radius-sm/md/lg/xl/pill` (10/14/22/28/999px), `--container-max` (1152px) | | |
+| Motion | `--ease-spring`, `--ease-out`, `--dur-fast/base/slow` (140/240/420ms) | | |
+
+Small text on glass must keep at least 4.5:1 contrast, which is why `--text-tertiary` sits at 52% (dark) and 56% (light). The canonical token file will live in the Angular client's global styles once scaffolded.
 
 ## Static Assets
 

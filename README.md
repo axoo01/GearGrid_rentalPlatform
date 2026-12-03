@@ -40,9 +40,9 @@ On startup, `DbInitializer` applies pending migrations and seeds the default equ
 ## API Endpoint Groups
 
 - `/api/auth` — register, login, and current-user identity.
-- `/api/equipment` — public equipment catalog, categories, and item details.
-- `/api/bookings` — renter quotes, booking creation, order history, and cancellation.
+- `/api/equipment` — public equipment catalog, categories, cities, and item details.
+- `/api/bookings` — renter quotes, booking creation, order history and summary, and cancellation.
 - `/api/provider` — provider company profile, equipment, and order handling.
 - `/api/admin` — platform statistics, categories, users, companies, and orders.
 
-The backend is API-only; the previous Razor Pages interface has been removed. API controllers use explicit DTOs rather than returning EF Core entities.
+The backend is API-only; the previous Razor Pages interface has been removed. API controllers use explicit DTOs rather than returning EF Core entities, return RFC 7807 ProblemDetails for every error, and use a shared `PagedResult<T>` for paginated lists. See [ARCHITECTURE.md](ARCHITECTURE.md) for the full route table and conventions.

@@ -1,0 +1,151 @@
+@let state = detail();
+<section class="container page">
+  <a class="back" routerLink="/browse">← Back to browse</a>
+
+  @if (state.status === 'loading') {
+    <div class="detail-grid" aria-busy="true" aria-label="Loading equipment">
+      <div class="skeleton media-skeleton"></div>
+      <div class="skeleton panel-skeleton"></div>
+    </div>
+  } @else if (state.status === 'error') {
+    <div class="state glass" role="alert">
+      <h2>{{ state.code === 404 ? 'Equipment not found' : "We couldn't load this equipment" }}</h2>
+      <p>{{ state.code === 404 ? "It may have been removed or put into maintenance." : state.message }}</p>
+      <a class="btn btn--primary" routerLink="/browse">Browse equipment</a>
+    </div>
+  } @else {
+    @let item = state.data;
+    <div class="detail-grid">
+      <div class="media glass">
+        <div class="media__frame">
+          @if (imageSrc() && !imageFailed()) {
+            <img [src]="imageSrc()" [alt]="item.name" (error)="imageFailed.set(true)" />
+          } @else {
+            <app-category-icon class="media__icon" [category]="item.categoryName" />
+          }
+        </div>
+      </div>
+
+      <aside class="booking glass" aria-labelledby="item-name">
+        <p class="eyebrow">{{ item.categoryName }}</p>
+        <h1 id="item-name">{{ item.name }}</h1>
+        <p class="booking__provider">{{ item.companyName }} · {{ item.city }}</p>
+
+        <dl class="facts">
+          <div>
+            <dt>Daily rate</dt>
+            <dd><strong>{{ item.dailyRate | money }}</strong> <span>/ day</span></dd>
+          </div>
+          <div>
+            <dt>Security deposit</dt>
+            <dd><strong>{{ item.securityDeposit | money }}</strong> <span>per unit, refundable</span></dd>
+          </div>
+        </dl>
+
+        <form class="checker" [formGroup]="form" (ngSubmit)="book()" novalidate>
+          <fieldset class="checker__dates">
+            <legend class="field__label">Check availability</legend>
+            <div class="field">
+              <label class="field__hint" for="d-start">Start date</label>
+              <input class="input" id="d-start" type="date" formControlName="startDate" [min]="today" />
+            </div>
+            <div class="field">
+              <label class="field__hint" for="d-end">End date</label>
+              <input class="input" id="d-end" type="date" formControlName="endDate" [min]="form.controls.startDate.value || today" />
+            </div>
+            <div class="field">
+              <label class="field__hint" for="d-qty">Units</label>
+              <input class="input" id="d-qty" type="number" min="1" [max]="unitsAvailable() || 1" formControlName="quantity" />
+            </div>
+          </fieldset>
+
+          @let check = availability();
+          <div class="availability" aria-live="polite">
+            @switch (check.status) {
+              @case ('idle') {
+                <p><strong>{{ item.availableQuantity }} of {{ item.totalQuantity }}</strong> units free today. Pick dates to check your rental period.</p>
+              }
+              @case ('checking') {
+                <p>Checking availability…</p>
+              }
+              @case ('invalid') {
+                <p class="field__error">{{ check.message }}</p>
+              }
+              @case ('error') {
+                <p class="field__error">{{ check.message }}</p>
+              }
+              @case ('ready') {
+                @if (check.available === 0) {
+                  <p class="availability__none">No units are free for those dates. Try different dates.</p>
+                } @else {
+                  <p><strong>{{ check.available }} of {{ item.totalQuantity }}</strong> units free for {{ check.days }} {{ check.days === 1 ? 'day' : 'days' }}.</p>
+                }
+                @if (quantityTooHigh()) {
+                  <p class="field__error">Only {{ check.available }} unit(s) are free for those dates.</p>
+                }
+              }
+            }
+          </div>
+
+          @if (estimate(); as quote) {
+            <dl class="estimate">
+              <div><dt>{{ quote.days }} {{ quote.days === 1 ? 'day' : 'days' }} × {{ quote.quantity }} {{ quote.quantity === 1 ? 'unit' : 'units' }}</dt><dd>{{ quote.rental | money }}</dd></div>
+              <div><dt>Deposit, refundable</dt><dd>{{ quote.deposit | money }}</dd></div>
+              <div class="estimate__total"><dt>Estimated total</dt><dd>{{ quote.total | money }}</dd></div>
+            </dl>
+          }
+
+          @if (isRenter()) {
+            <button class="btn btn--primary btn--block" type="submit" [disabled]="!canProceed()">Continue to booking</button>
+          } @else if (!auth.isAuthenticated()) {
+            <button class="btn btn--primary btn--block" type="submit" [disabled]="!canProceed()">Log in to book</button>
+            <p class="booking__note">
+              New here?
+              <a class="link" routerLink="/register" [queryParams]="{ returnUrl: bookingUrl() }">Create a renter account</a>.
+            </p>
+          } @else {
+            <button class="btn btn--block" type="button" disabled>Booking is for renter accounts</button>
+            <p class="booking__note">You're signed in as a {{ auth.userRole() }}. Log in with a renter account to book.</p>
+          }
+        </form>
+      </aside>
+
+      <section class="info glass" aria-labelledby="about-title">
+        <h2 id="about-title">About this equipment</h2>
+        <p class="prose">{{ item.description }}</p>
+        @if (item.specificTerms) {
+          <h3>Equipment terms</h3>
+          <p class="prose">{{ item.specificTerms }}</p>
+        }
+      </section>
+
+      <section class="info glass" aria-labelledby="provider-title">
+        <h2 id="provider-title">Provided by</h2>
+        <p class="info__company">{{ item.companyName }}</p>
+        <dl class="info__rows">
+          <div><dt>Location</dt><dd>{{ item.city }}</dd></div>
+        </dl>
+        @if (item.companyTerms) {
+          <details class="terms">
+            <summary>Provider terms &amp; conditions</summary>
+            <p class="prose">{{ item.companyTerms }}</p>
+          </details>
+        }
+        <p class="booking__note">Pick-up address and contact details are shared once your booking is approved.</p>
+      </section>
+    </div>
+
+    @if (moreFromProvider().length) {
+      <section class="section" aria-labelledby="more-title">
+        <div class="section__head">
+          <h2 id="more-title">More from {{ item.companyName }}</h2>
+        </div>
+        <div class="card-grid">
+          @for (other of moreFromProvider(); track other.equipmentId) {
+            <app-equipment-card [item]="other" [showAvailability]="false" />
+          }
+        </div>
+      </section>
+    }
+  }
+</section>

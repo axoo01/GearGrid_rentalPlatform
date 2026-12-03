@@ -1,23 +1,100 @@
 <section class="hero container">
   <div class="hero__copy">
     <h1>Sound, light, tents and power for your next event</h1>
-    <p>
-      Rent from verified local providers. Pick your dates, read the provider's terms, and send a booking
-      request in a few minutes.
+    <p class="hero__lede">
+      Rent from verified local providers. Pick your dates, read the provider's terms, and send a booking request
+      in a few minutes.
     </p>
-    <div class="hero__cta">
-      <a class="btn btn--primary" routerLink="/browse">Find equipment</a>
-      <a class="btn" routerLink="/register" [queryParams]="{ role: 'Provider' }">List your gear</a>
-    </div>
+    <form class="hero__search" role="search" (submit)="$event.preventDefault(); submitSearch()">
+      <label class="visually-hidden" for="hero-q">Search equipment</label>
+      <input class="input" id="hero-q" type="search" [formControl]="search" placeholder="Speakers, tent, generator" autocomplete="off" />
+      <button class="btn btn--primary" type="submit">Find equipment</button>
+    </form>
   </div>
 
-  <aside class="preview glass" aria-label="Design token preview">
-    <h2>Liquid Glass foundation</h2>
-    <p>Toggle the theme in the navbar to preview Dark and Light mode.</p>
-    <ul class="pills" role="list">
-      @for (status of statuses; track status) {
-        <li class="pill" [attr.data-status]="status.toLowerCase()">{{ status }}</li>
-      }
-    </ul>
+  @let quote = exampleQuote;
+  <aside class="receipt" aria-label="Example quote">
+    <div class="receipt__head">
+      <span>Example quote</span>
+      <span>GG-261213-······</span>
+    </div>
+    <p class="receipt__title">Banquet chairs (pack of 50)</p>
+    <p class="receipt__sub">Canopy Events · Musanze</p>
+    <dl class="receipt__rows">
+      <div><dt>Dates</dt><dd>13 Dec – 14 Dec</dd></div>
+      <div><dt>{{ quote.days }} days × {{ quote.units }} unit</dt><dd>{{ quote.daily * quote.days | money }}</dd></div>
+      <div><dt>Deposit, refundable</dt><dd>{{ quote.deposit | money }}</dd></div>
+      <div class="receipt__total"><dt>Total due</dt><dd>{{ quote.daily * quote.days + quote.deposit | money }}</dd></div>
+    </dl>
+    <p class="receipt__foot">Sent to the provider for approval</p>
   </aside>
+</section>
+
+<section class="container section" aria-labelledby="featured-title">
+  <div class="section__head">
+    <h2 id="featured-title">Featured rentals</h2>
+    <a class="link" routerLink="/browse">Browse all equipment</a>
+  </div>
+
+  @let current = featured();
+  @if (current.status === 'loading') {
+    <div class="card-grid" aria-busy="true" aria-label="Loading featured equipment">
+      @for (item of skeletons; track item) {
+        <div class="skeleton featured-skeleton"></div>
+      }
+    </div>
+  } @else if (current.status === 'error') {
+    <div class="state glass">
+      <p>Featured equipment is unavailable right now.</p>
+      <a class="btn" routerLink="/browse">Browse equipment</a>
+    </div>
+  } @else if (current.items.length) {
+    <div class="card-grid">
+      @for (item of current.items; track item.equipmentId) {
+        <app-equipment-card [item]="item" [showAvailability]="false" />
+      }
+    </div>
+  } @else {
+    <div class="state glass"><p>New listings are on their way. Check back soon.</p></div>
+  }
+</section>
+
+<section class="container section" aria-labelledby="how-title">
+  <div class="section__head">
+    <h2 id="how-title">How GearGrid works</h2>
+    <p class="eyebrow">For renters and equipment providers</p>
+  </div>
+  <ol class="steps">
+    <li class="glass">
+      <span class="steps__num">01</span>
+      <h3>Find your equipment</h3>
+      <p>Browse by category, city and daily rate, and compare gear from local providers.</p>
+    </li>
+    <li class="glass">
+      <span class="steps__num">02</span>
+      <h3>Request your rental</h3>
+      <p>Choose dates and quantity, accept the provider's terms, and send the request.</p>
+    </li>
+    <li class="glass">
+      <span class="steps__num">03</span>
+      <h3>Put gear to work</h3>
+      <p>Providers approve requests and share pick-up details. You get ready for the day.</p>
+    </li>
+  </ol>
+</section>
+
+@let cta = providerCta();
+<section class="container section" aria-labelledby="provider-title">
+  <div class="provider-cta glass">
+    <div>
+      <p class="eyebrow">For equipment providers</p>
+      <h2 id="provider-title">Turn idle gear into steady income</h2>
+      <ul class="provider-cta__points">
+        <li>List speakers, tents, lighting, staging or power in minutes.</li>
+        <li>Approve every request yourself, with your own terms and deposits.</li>
+        <li>Renters see availability live, so you never double-book.</li>
+      </ul>
+    </div>
+    <a class="btn btn--primary provider-cta__button" [routerLink]="cta.link" [queryParams]="cta.params">{{ cta.label }}</a>
+  </div>
 </section>

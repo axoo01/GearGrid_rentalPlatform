@@ -1,0 +1,199 @@
+// Shared page-level patterns: page headers, section headings, card grids, chips, states, skeletons.
+
+.page {
+  padding-block: var(--space-6) var(--space-8);
+}
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-5);
+
+  h1 {
+    font-size: var(--fs-2xl);
+  }
+
+  &__meta {
+    color: var(--text-secondary);
+    font-size: var(--fs-sm);
+  }
+}
+
+.eyebrow {
+  color: var(--text-tertiary);
+  font-size: var(--fs-sm);
+}
+
+.section {
+  margin-top: var(--space-8);
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin-bottom: var(--space-4);
+
+    h2 {
+      font-size: var(--fs-xl);
+    }
+  }
+}
+
+.link {
+  color: var(--text-primary);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  text-underline-offset: 3px;
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: var(--space-4);
+}
+
+/* Removable filter chips */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 32px;
+  padding: 0 var(--space-1) 0 var(--space-3);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  font-size: var(--fs-sm);
+
+  &__remove {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+
+    &:hover {
+      background: var(--glass-bg-hover);
+      color: var(--text-primary);
+    }
+  }
+}
+
+/* Empty / error states */
+.state {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-7) var(--space-5);
+  text-align: center;
+
+  h2 {
+    font-size: var(--fs-lg);
+  }
+
+  p {
+    max-width: 48ch;
+    color: var(--text-secondary);
+  }
+}
+
+/* Loading skeletons */
+.skeleton {
+  border-radius: var(--radius-lg);
+  background: linear-gradient(100deg, var(--glass-bg-thin) 30%, var(--glass-bg-hover) 50%, var(--glass-bg-thin) 70%);
+  background-size: 300% 100%;
+  animation: skeleton-shimmer 1.4s var(--ease-out) infinite;
+}
+
+@keyframes skeleton-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+/* Native selects styled like inputs */
+select.input {
+  appearance: none;
+  padding-right: var(--space-7);
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--text-secondary) 50%),
+    linear-gradient(135deg, var(--text-secondary) 50%, transparent 50%);
+  background-position:
+    calc(100% - 20px) 50%,
+    calc(100% - 15px) 50%;
+  background-size:
+    5px 5px,
+    5px 5px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+
+  option {
+    background: var(--bg-base);
+    color: var(--text-primary);
+  }
+}
+
+/* Toggle switch (checkbox) */
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+
+  input {
+    position: relative;
+    width: 38px;
+    height: 22px;
+    margin: 0;
+    border: 1px solid var(--input-border);
+    border-radius: var(--radius-pill);
+    background: var(--input-bg);
+    appearance: none;
+    cursor: pointer;
+    transition: background var(--dur-fast) var(--ease-out);
+
+    &::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--text-secondary);
+      transition: transform var(--dur-base) var(--ease-spring);
+    }
+
+    &:checked {
+      border-color: transparent;
+      background: var(--accent-primary);
+
+      &::after {
+        background: var(--text-on-accent);
+        transform: translateX(16px);
+      }
+    }
+  }
+}

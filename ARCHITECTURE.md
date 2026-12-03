@@ -128,6 +128,8 @@ Paginated endpoints accept `page` (default 1) and `pageSize` (default 12) and re
 ### Known Gaps
 
 - Orders store the rental amount (`totalAmount`) but not the deposit; the deposit agreed at booking is only in the agreement text. Showing it as a field needs a schema migration.
+- `EquipmentDetailDto` has no provider contact details (address, phone, email, description) or company id. The details page shows company name, city and terms, and says contact details are shared after approval (they are on `BookingOrderDto`).
+- `GET /api/equipment` has no company filter, so "More from this provider" searches by `keyword=<companyName>` and filters client-side by exact company name.
 
 ## Security & Configuration
 
@@ -161,7 +163,7 @@ The Angular client adapts the team's proposed layout into a translucent "liquid 
 | Glass | `--glass-bg-thin`, `--glass-bg`, `--glass-bg-thick`, `--glass-bg-hover` | white at 4% / 7% / `rgba(22,24,30,.72)` / 10% | white at 45% / 62% / 80% / 78% |
 | Glass edges | `--glass-border`, `--glass-highlight`, `--glass-inner-glow` | white 10% / 18% | ink 8% / white 95% |
 | Blur & depth | `--glass-blur-sm/-/-lg` (12/24/40px + saturate), `--glass-shadow`, `--glass-shadow-lg`, `--scrim` | deep black shadows | soft ink shadows |
-| Text | `--text-primary`, `--text-secondary`, `--text-tertiary`, `--text-on-accent` | white 94% / 68% / 52% | ink 92% / 66% / 56% |
+| Text | `--text-primary`, `--text-secondary`, `--text-tertiary`, `--text-on-accent` | white 94% / 68% / 52% | ink 92% / 66% / 62% |
 | Accent (amber) | `--accent-primary`, `-hover`, `-press`, `--accent-soft`, `--focus-ring` | `#f5a83c` | `#e08e1b` (contrast-adjusted) |
 | Inputs | `--input-bg`, `--input-border`, `--input-border-focus`, `--input-placeholder` | white 5% / 12% | white 70% / ink 14% |
 | Status | `--status-{pending,approved,active,completed,rejected,cancelled,expired,maintenance}` (+ `-bg`), `--danger` | amber, green, blue, zinc, red, zinc, orange | darker equivalents |
@@ -170,7 +172,7 @@ The Angular client adapts the team's proposed layout into a translucent "liquid 
 | Space & radius | `--space-1 … --space-8` (4–64px), `--radius-sm/md/lg/xl/pill` (10/14/22/28/999px), `--container-max` (1152px) | | |
 | Motion | `--ease-spring`, `--ease-out`, `--dur-fast/base/slow` (140/240/420ms) | | |
 
-Small text on glass must keep at least 4.5:1 contrast, which is why `--text-tertiary` sits at 52% (dark) and 56% (light). The canonical token file is `GearGrid.Client/src/styles/_tokens.scss`; shared primitives (`.glass`, `.container`, `.btn`, `.btn--primary`, `.btn--ghost`, `.btn--icon`) are in `_base.scss`. The theme is stored under `localStorage["gg.theme"]` and applied before first paint by an inline script in `index.html`.
+Small text on glass must keep at least 4.5:1 contrast, which is why `--text-tertiary` sits at 52% (dark, 4.8:1 on glass) and 62% (light, 4.9:1 on glass). The canonical token file is `GearGrid.Client/src/styles/_tokens.scss`; shared primitives (`.glass`, `.container`, `.btn`, `.btn--primary`, `.btn--ghost`, `.btn--icon`) are in `_base.scss`. The theme is stored under `localStorage["gg.theme"]` and applied before first paint by an inline script in `index.html`.
 
 ## Static Assets
 

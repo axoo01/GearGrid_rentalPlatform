@@ -26,8 +26,20 @@ export const routes: Routes = [
   {
     path: 'browse',
     title: 'Browse equipment · GearGrid',
+    loadComponent: () => import('./pages/browse/browse').then((m) => m.Browse),
+  },
+  {
+    path: 'equipment/:id',
+    title: 'Equipment details · GearGrid',
+    loadComponent: () => import('./pages/equipment-detail/equipment-detail').then((m) => m.EquipmentDetailPage),
+  },
+  {
+    // Receives ?start=yyyy-MM-dd&end=yyyy-MM-dd&qty=n from the details page.
+    path: 'bookings/new/:id',
+    title: 'Book equipment · GearGrid',
+    canActivate: [roleGuard('Renter')],
     loadComponent: placeholder,
-    data: { heading: 'Find equipment', note: 'The catalog arrives in the next checkpoint.' },
+    data: { eyebrow: 'Renter', heading: 'Book equipment', note: 'The booking flow (quote, agreement, confirm) arrives in Checkpoint 4.' },
   },
   {
     path: 'rentals',

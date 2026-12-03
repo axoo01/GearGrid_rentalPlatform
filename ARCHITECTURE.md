@@ -8,7 +8,7 @@ This document is the team’s source of truth for GearGrid’s application struc
 - Entity Framework Core 10.0 using the Code-First workflow.
 - SQL Server database: `GearGridDB`.
 - JWT-based authentication is the API's default authentication scheme.
-- Angular standalone frontend (`GearGrid.Client`, planned) served at `http://localhost:4200`; the API runs at `http://localhost:5249` (`http` launch profile).
+- Angular 22 standalone frontend (`GearGrid.Client`, zoneless, signals, SCSS, Vitest) served at `http://localhost:4200`; the API runs at `http://localhost:5249` (`http` launch profile).
 - NuGet warnings `NU1902;NU1903` are suppressed in `GearGrid.Api/GearGrid.Api.csproj`.
 
 ## Branch Baseline
@@ -26,7 +26,7 @@ This document is the team’s source of truth for GearGrid’s application struc
 - `GearGrid.Api/Controllers/`: API endpoint groups `auth`, `equipment`, `bookings`, `provider`, `admin`. All derive from `ApiControllerBase` (ProblemDetails helpers, `CurrentUserId()`, filter normalization).
 - `GearGrid.Api/DTOs/`: Explicit request and response contracts, grouped by feature. `DTOs/Common/PagedResult.cs` holds the shared paging contract.
 - `GearGrid.Api/Migrations/`: EF Core schema migrations and model snapshot.
-- `GearGrid.Client/` (planned): Angular frontend. TypeScript models must mirror the C# DTOs 1:1 (camelCase JSON).
+- `GearGrid.Client/`: Angular frontend. `src/environments/` holds `apiBaseUrl` (`http://localhost:5249/api`); `src/app/core/` holds app-wide services (`config/api.config.ts` `API_BASE_URL` token, `http/` functional interceptors registered via `provideHttpClient(withInterceptors(...))`, `auth/token-storage.ts`, `theme/theme.service.ts`); `src/app/layout/` holds the shell (glass `Navbar`); `src/app/pages/` holds routed pages (lazy `loadComponent`); `src/styles/` holds `_tokens.scss` and `_base.scss`. TypeScript models must mirror the C# DTOs 1:1 (camelCase JSON).
 
 ## API Conventions
 
@@ -170,7 +170,7 @@ The Angular client adapts the team's proposed layout into a translucent "liquid 
 | Space & radius | `--space-1 … --space-8` (4–64px), `--radius-sm/md/lg/xl/pill` (10/14/22/28/999px), `--container-max` (1152px) | | |
 | Motion | `--ease-spring`, `--ease-out`, `--dur-fast/base/slow` (140/240/420ms) | | |
 
-Small text on glass must keep at least 4.5:1 contrast, which is why `--text-tertiary` sits at 52% (dark) and 56% (light). The canonical token file will live in the Angular client's global styles once scaffolded.
+Small text on glass must keep at least 4.5:1 contrast, which is why `--text-tertiary` sits at 52% (dark) and 56% (light). The canonical token file is `GearGrid.Client/src/styles/_tokens.scss`; shared primitives (`.glass`, `.container`, `.btn`, `.btn--primary`, `.btn--ghost`, `.btn--icon`) are in `_base.scss`. The theme is stored under `localStorage["gg.theme"]` and applied before first paint by an inline script in `index.html`.
 
 ## Static Assets
 

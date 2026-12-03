@@ -2,7 +2,7 @@
 
 ## Overview
 
-GearGrid is a multi-provider equipment and event-essentials rental platform connecting local providers with renters looking for equipment and event essentials. Its backend is an ASP.NET Core Web API, with an Angular frontend planned as a separate stage.
+GearGrid is a multi-provider equipment and event-essentials rental platform connecting local providers with renters looking for equipment and event essentials. Its backend is an ASP.NET Core Web API (`GearGrid.Api`) and its frontend is an Angular app (`GearGrid.Client`).
 
 ## Key Features
 
@@ -46,3 +46,15 @@ On startup, `DbInitializer` applies pending migrations and seeds the default equ
 - `/api/admin` — platform statistics, categories, users, companies, and orders.
 
 The backend is API-only; the previous Razor Pages interface has been removed. API controllers use explicit DTOs rather than returning EF Core entities, return RFC 7807 ProblemDetails for every error, and use a shared `PagedResult<T>` for paginated lists. See [ARCHITECTURE.md](ARCHITECTURE.md) for the full route table and conventions.
+
+## Frontend (GearGrid.Client)
+
+Requires Node.js and the Angular CLI (`npm install -g @angular/cli`). With the API running on `http://localhost:5249`:
+
+```powershell
+cd GearGrid.Client
+npm install
+ng serve        # http://localhost:4200
+ng build        # production build into dist/
+ng test         # unit tests (Vitest)
+```

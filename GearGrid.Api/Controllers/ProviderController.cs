@@ -1,24 +1,33 @@
 using System.Data;
-using System.Security.Claims;
 using GearGrid.Data;
+using GearGrid.DTOs.Common;
 using GearGrid.DTOs.Provider;
 using GearGrid.Models;
 using GearGrid.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.EntityFrameworkCore;
 using EquipmentModel = GearGrid.Models.Equipment;
 
 namespace GearGrid.Controllers;
 
-[ApiController]
 [Route("api/[controller]")]
 [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Provider")]
-public sealed class ProviderController : ControllerBase
+[ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+[ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+public sealed class ProviderController : ApiControllerBase
 {
     private static readonly string[] AllowedImageExtensions = { ".jpg", ".jpeg", ".png", ".webp" };
     private const long MaxImageBytes = 2 * 1024 * 1024;
+    private const string RentedStatus = "Rented";
+
+    private static readonly string[] HistoryStatuses =
+    {
+        OrderStatuses.Approved, OrderStatuses.Active, OrderStatuses.Completed,
+        OrderStatuses.Rejected, OrderStatuses.Cancelled, OrderStatuses.Expired
+    };
 
     private readonly ApplicationDbContext _context;
     private readonly BookingService _booking;
@@ -31,15 +40,28 @@ public sealed class ProviderController : ControllerBase
         _environment = environment;
     }
 
+    /// <summary>The provider's company profile. 404 means no profile has been created yet.</summary>
     [HttpGet("company")]
+    [ProducesResponseType(typeof(CompanyDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<CompanyDto>> GetCompany(CancellationToken cancellationToken)
     {
+        var userId = CurrentUserId();
         var company = await _context.Companies.AsNoTracking()
-            .FirstOrDefaultAsync(item => item.OwnerUserId == CurrentUserId(), cancellationToken);
-        return company is null ? NotFound() : Ok(MapCompany(company));
+            .FirstOrDefaultAsync(item => item.OwnerUserId == userId, cancellationToken);
+        return company is null
+            ? NotFoundProblem("Create a company profile to start listing equipment.")
+            : Ok(MapCompany(company));
     }
 
+    /// <summary>
+    /// Creates (201) or updates (200) the company profile. New profiles start Pending. Editing a Rejected
+    /// profile sends it back to Pending for another admin review.
+    /// </summary>
     [HttpPost("company")]
+    [ProducesResponseType(typeof(CompanyDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(CompanyDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<CompanyDto>> UpsertCompany(CompanyUpsertRequest request, CancellationToken cancellationToken)
     {
         var userId = CurrentUserId();
@@ -56,6 +78,13 @@ public sealed class ProviderController : ControllerBase
             };
             _context.Companies.Add(company);
         }
+        else if (company.VerificationStatus == "Rejected")
+        {
+            // Resubmission: keep AdminNotes so the reviewer can see the previous reason.
+            company.VerificationStatus = "Pending";
+            company.VerifiedAt = null;
+            company.VerifiedByAdminId = null;
+        }
 
         company.CompanyName = request.CompanyName.Trim();
         company.RegistrationNumber = request.RegistrationNumber.Trim();
@@ -71,45 +100,53 @@ public sealed class ProviderController : ControllerBase
         return created ? CreatedAtAction(nameof(GetCompany), response) : Ok(response);
     }
 
+    /// <summary>All of the company's equipment. 404: no company yet; 409: company not approved yet.</summary>
     [HttpGet("equipment")]
+    [ProducesResponseType(typeof(IReadOnlyList<ProviderEquipmentDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<IReadOnlyList<ProviderEquipmentDto>>> GetEquipment(CancellationToken cancellationToken)
     {
         var company = await GetOwnedCompanyAsync(cancellationToken);
         if (company is null)
         {
-            return NotFound(new { message = "Create a company profile before managing equipment." });
+            return NotFoundProblem("Create a company profile before managing equipment.");
         }
 
         if (company.VerificationStatus != "Approved")
         {
-            return Conflict(new { message = "Equipment management is available after your company is approved." });
+            return ConflictProblem("Equipment management is available after your company is approved.");
         }
 
         var items = await _context.Equipment.AsNoTracking()
+            .Include(item => item.Category)
             .Where(item => item.CompanyId == company.CompanyId)
             .OrderByDescending(item => item.EquipmentId)
-            .Select(item => new ProviderEquipmentDto
-            {
-                EquipmentId = item.EquipmentId,
-                CategoryId = item.CategoryId,
-                CategoryName = item.Category.CategoryName,
-                Name = item.Name,
-                SerialOrAssetCode = item.SerialOrAssetCode,
-                Description = item.Description,
-                DailyRate = item.DailyRate,
-                SecurityDeposit = item.SecurityDeposit,
-                TotalQuantity = item.TotalQuantity,
-                AvailableQuantity = item.AvailableQuantity,
-                Status = item.Status,
-                SpecificTerms = item.SpecificTerms,
-                ImageUrl = item.ImageUrl
-            })
             .ToListAsync(cancellationToken);
-        return Ok(items);
+        return Ok(await MapEquipmentAsync(items, cancellationToken));
+    }
+
+    [HttpGet("equipment/{id:int}")]
+    [ProducesResponseType(typeof(ProviderEquipmentDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ProviderEquipmentDto>> GetEquipmentById(int id, CancellationToken cancellationToken)
+    {
+        var company = await GetApprovedCompanyAsync(cancellationToken);
+        if (company is null)
+        {
+            return ConflictProblem("An approved company profile is required to manage equipment.");
+        }
+
+        var dto = await LoadEquipmentDtoAsync(id, company.CompanyId, cancellationToken);
+        return dto is null ? NotFoundProblem("Equipment not found.") : Ok(dto);
     }
 
     [HttpPost("equipment")]
     [Consumes("multipart/form-data")]
+    [ProducesResponseType(typeof(ProviderEquipmentDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ProviderEquipmentDto>> CreateEquipment(
         [FromForm] EquipmentUpsertRequest request,
         CancellationToken cancellationToken)
@@ -117,13 +154,13 @@ public sealed class ProviderController : ControllerBase
         var company = await GetApprovedCompanyAsync(cancellationToken);
         if (company is null)
         {
-            return Conflict(new { message = "An approved company profile is required to add equipment." });
+            return ConflictProblem("An approved company profile is required to add equipment.");
         }
 
         var validation = await ValidateEquipmentRequestAsync(request, false, 0, cancellationToken);
-        if (validation is not null)
+        if (validation is { } error)
         {
-            return BadRequest(new { message = validation });
+            return FieldProblem(error.Field, error.Message);
         }
 
         string? imageUrl = null;
@@ -142,6 +179,7 @@ public sealed class ProviderController : ControllerBase
             DailyRate = request.DailyRate,
             SecurityDeposit = request.SecurityDeposit,
             TotalQuantity = request.TotalQuantity,
+            // Legacy column: availability is computed from orders (BookingService.ReservingOrders).
             AvailableQuantity = request.TotalQuantity,
             Status = "Available",
             SpecificTerms = NormalizeOptional(request.SpecificTerms),
@@ -150,12 +188,20 @@ public sealed class ProviderController : ControllerBase
 
         _context.Equipment.Add(item);
         await _context.SaveChangesAsync(cancellationToken);
-        var response = await LoadEquipmentDtoAsync(item.EquipmentId, cancellationToken);
-        return CreatedAtAction(nameof(GetEquipment), null, response);
+        var response = await LoadEquipmentDtoAsync(item.EquipmentId, company.CompanyId, cancellationToken);
+        return CreatedAtAction(nameof(GetEquipmentById), new { id = item.EquipmentId }, response);
     }
 
+    /// <summary>
+    /// Updates an item. <c>status</c> must be Available or Maintenance ("Rented" is treated as Available).
+    /// <c>totalQuantity</c> can't go below the peak number of units reserved on any day from today on.
+    /// </summary>
     [HttpPut("equipment/{id:int}")]
     [Consumes("multipart/form-data")]
+    [ProducesResponseType(typeof(ProviderEquipmentDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ProviderEquipmentDto>> UpdateEquipment(
         int id,
         [FromForm] EquipmentUpsertRequest request,
@@ -164,21 +210,21 @@ public sealed class ProviderController : ControllerBase
         var company = await GetApprovedCompanyAsync(cancellationToken);
         if (company is null)
         {
-            return Conflict(new { message = "An approved company profile is required to manage equipment." });
+            return ConflictProblem("An approved company profile is required to manage equipment.");
         }
 
         var item = await _context.Equipment
             .FirstOrDefaultAsync(equipment => equipment.EquipmentId == id && equipment.CompanyId == company.CompanyId, cancellationToken);
         if (item is null)
         {
-            return NotFound();
+            return NotFoundProblem("Equipment not found.");
         }
 
-        var rentedUnits = item.TotalQuantity - item.AvailableQuantity;
-        var validation = await ValidateEquipmentRequestAsync(request, true, rentedUnits, cancellationToken);
-        if (validation is not null)
+        var reservedUnits = await _booking.GetPeakReservedUnitsAsync(item.EquipmentId, DateTime.Today, cancellationToken);
+        var validation = await ValidateEquipmentRequestAsync(request, true, reservedUnits, cancellationToken);
+        if (validation is { } error)
         {
-            return BadRequest(new { message = validation });
+            return FieldProblem(error.Field, error.Message);
         }
 
         var oldImageUrl = item.ImageUrl;
@@ -195,8 +241,8 @@ public sealed class ProviderController : ControllerBase
         item.DailyRate = request.DailyRate;
         item.SecurityDeposit = request.SecurityDeposit;
         item.TotalQuantity = request.TotalQuantity;
-        item.AvailableQuantity = request.TotalQuantity - rentedUnits;
-        item.Status = request.Status == "Available" && item.AvailableQuantity == 0 ? "Rented" : request.Status!;
+        item.AvailableQuantity = request.TotalQuantity;
+        item.Status = NormalizeEquipmentStatus(request.Status)!;
         item.SpecificTerms = NormalizeOptional(request.SpecificTerms);
         if (newImageUrl is not null)
         {
@@ -209,106 +255,140 @@ public sealed class ProviderController : ControllerBase
             DeleteImageFile(oldImageUrl);
         }
 
-        return Ok(await LoadEquipmentDtoAsync(item.EquipmentId, cancellationToken));
+        return Ok(await LoadEquipmentDtoAsync(item.EquipmentId, company.CompanyId, cancellationToken));
     }
 
+    /// <summary>Deletes an item with no orders. Items with order history return 409; use Maintenance instead.</summary>
     [HttpDelete("equipment/{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> DeleteEquipment(int id, CancellationToken cancellationToken)
     {
         var company = await GetApprovedCompanyAsync(cancellationToken);
         if (company is null)
         {
-            return Conflict(new { message = "An approved company profile is required to manage equipment." });
+            return ConflictProblem("An approved company profile is required to manage equipment.");
         }
 
         var item = await _context.Equipment
             .FirstOrDefaultAsync(equipment => equipment.EquipmentId == id && equipment.CompanyId == company.CompanyId, cancellationToken);
         if (item is null)
         {
-            return NotFound();
+            return NotFoundProblem("Equipment not found.");
+        }
+
+        if (await _context.RentalOrders.AnyAsync(order => order.EquipmentId == id, cancellationToken))
+        {
+            return ConflictProblem("This item has rental orders and cannot be deleted. Set it to Maintenance instead.");
         }
 
         var imageUrl = item.ImageUrl;
         _context.Equipment.Remove(item);
-        try
-        {
-            await _context.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException)
-        {
-            return Conflict(new { message = "This item has rental orders and cannot be deleted. Set it to Maintenance instead." });
-        }
+        await _context.SaveChangesAsync(cancellationToken);
 
         DeleteImageFile(imageUrl);
         return NoContent();
     }
 
+    /// <summary>
+    /// The company's orders, newest first. <c>status</c>: <c>pending</c> (default; incoming requests) or
+    /// <c>history</c> (Approved, Active, Completed, Rejected, Cancelled, Expired).
+    /// </summary>
     [HttpGet("orders")]
-    public async Task<ActionResult<ProviderOrdersDto>> GetOrders(CancellationToken cancellationToken)
+    [ProducesResponseType(typeof(PagedResult<ProviderOrderDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<PagedResult<ProviderOrderDto>>> GetOrders(
+        [FromQuery] string? status,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = Paging.DefaultPageSize,
+        CancellationToken cancellationToken = default)
     {
+        if (!TryNormalizeFilter(status, new[] { "pending", "history" }, out var filter))
+        {
+            return FieldProblem("status", "Status must be 'pending' or 'history'.");
+        }
+
         await _booking.ExpireStaleOrdersAsync();
         var company = await GetApprovedCompanyAsync(cancellationToken);
         if (company is null)
         {
-            return Conflict(new { message = "An approved company profile is required to view provider orders." });
+            return ConflictProblem("An approved company profile is required to view provider orders.");
         }
 
-        var orders = await _context.RentalOrders.AsNoTracking()
-            .Where(order => order.CompanyId == company.CompanyId)
+        var query = _context.RentalOrders.AsNoTracking()
+            .Where(order => order.CompanyId == company.CompanyId);
+        query = filter == "history"
+            ? query.Where(order => HistoryStatuses.Contains(order.OrderStatus))
+            : query.Where(order => order.OrderStatus == OrderStatuses.Pending);
+
+        var result = await query
             .Include(order => order.Renter)
             .Include(order => order.Equipment)
             .Include(order => order.RentalAgreement)
             .OrderByDescending(order => order.CreatedAt)
-            .ToListAsync(cancellationToken);
-
-        var historyStatuses = new[]
-        {
-            OrderStatuses.Approved, OrderStatuses.Active, OrderStatuses.Completed,
-            OrderStatuses.Rejected, OrderStatuses.Expired
-        };
-        return Ok(new ProviderOrdersDto
-        {
-            Incoming = orders.Where(order => order.OrderStatus == OrderStatuses.Pending).Select(MapOrder).ToList(),
-            History = orders.Where(order => historyStatuses.Contains(order.OrderStatus)).Select(MapOrder).ToList()
-        });
+            .ThenByDescending(order => order.OrderId)
+            .ToPagedResultAsync(new PageRequest(page, pageSize), cancellationToken);
+        return Ok(result.Select(MapOrder));
     }
 
+    /// <summary>Approves a Pending order. The request body (optional notes for the renter) may be omitted.</summary>
     [HttpPost("orders/{id:int}/approve")]
-    public Task<IActionResult> ApproveOrder(int id, [FromBody] ProviderOrderActionRequest request, CancellationToken cancellationToken) =>
-        HandlePendingOrderAsync(id, request.Notes, true, cancellationToken);
+    [ProducesResponseType(typeof(ProviderOrderDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public Task<IActionResult> ApproveOrder(
+        int id,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] ProviderOrderActionRequest? request,
+        CancellationToken cancellationToken) =>
+        HandlePendingOrderAsync(id, request?.Notes, true, cancellationToken);
 
+    /// <summary>Rejects a Pending order. <c>notes</c> (the reason shown to the renter) is required.</summary>
     [HttpPost("orders/{id:int}/reject")]
-    public Task<IActionResult> RejectOrder(int id, [FromBody] ProviderOrderActionRequest request, CancellationToken cancellationToken) =>
-        HandlePendingOrderAsync(id, request.Notes, false, cancellationToken);
+    [ProducesResponseType(typeof(ProviderOrderDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public Task<IActionResult> RejectOrder(
+        int id,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] ProviderOrderActionRequest? request,
+        CancellationToken cancellationToken) =>
+        HandlePendingOrderAsync(id, request?.Notes, false, cancellationToken);
 
+    /// <summary>Marks an Approved order as Active (equipment handed over). No request body.</summary>
     [HttpPost("orders/{id:int}/activate")]
+    [ProducesResponseType(typeof(ProviderOrderDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public Task<IActionResult> ActivateOrder(int id, CancellationToken cancellationToken) =>
         TransitionOrderAsync(id, OrderStatuses.Approved, OrderStatuses.Active, cancellationToken);
 
+    /// <summary>Marks an Active order as Completed (equipment returned). No request body.</summary>
     [HttpPost("orders/{id:int}/complete")]
+    [ProducesResponseType(typeof(ProviderOrderDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public Task<IActionResult> CompleteOrder(int id, CancellationToken cancellationToken) =>
         TransitionOrderAsync(id, OrderStatuses.Active, OrderStatuses.Completed, cancellationToken);
 
     private async Task<IActionResult> HandlePendingOrderAsync(int id, string? notes, bool approve, CancellationToken cancellationToken)
     {
-        if (notes?.Length > 1000)
-        {
-            return BadRequest(new { message = "The note is too long (1000 characters maximum)." });
-        }
         if (!approve && string.IsNullOrWhiteSpace(notes))
         {
-            return BadRequest(new { message = "Please give a reason for rejecting the order." });
+            return FieldProblem("notes", "Please give a reason for rejecting the order.");
         }
 
         await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
         var order = await FindOwnedOrderAsync(id, cancellationToken);
         if (order is null)
         {
-            return NotFound();
+            return NotFoundProblem("Order not found.");
         }
         if (order.OrderStatus != OrderStatuses.Pending)
         {
-            return Conflict(new { message = "Only pending orders can be approved or rejected." });
+            return ConflictProblem("Only pending orders can be approved or rejected.");
         }
 
         if (order.ExpiresAt.HasValue && order.ExpiresAt.Value <= DateTime.UtcNow)
@@ -316,20 +396,20 @@ public sealed class ProviderController : ControllerBase
             order.OrderStatus = OrderStatuses.Expired;
             await _context.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
-            return Conflict(new { message = "This booking hold expired after 30 minutes and has been released." });
+            return ConflictProblem("This booking hold expired after 30 minutes and has been released.");
         }
 
         if (approve)
         {
             if (order.Equipment.Status == "Maintenance")
             {
-                return Conflict(new { message = "This equipment is in maintenance, so the order cannot be approved." });
+                return ConflictProblem("This equipment is in maintenance, so the order cannot be approved.");
             }
 
             var available = await _booking.GetUnitsAvailableAsync(order.Equipment, order.StartDate, order.EndDate, order.OrderId);
             if (order.Quantity > available)
             {
-                return Conflict(new { message = $"Only {available} unit(s) are available for those dates, but this order needs {order.Quantity}." });
+                return ConflictProblem($"Only {available} unit(s) are available for those dates, but this order needs {order.Quantity}.");
             }
 
             order.OrderStatus = OrderStatuses.Approved;
@@ -351,11 +431,11 @@ public sealed class ProviderController : ControllerBase
         var order = await FindOwnedOrderAsync(id, cancellationToken);
         if (order is null)
         {
-            return NotFound();
+            return NotFoundProblem("Order not found.");
         }
         if (order.OrderStatus != from)
         {
-            return Conflict(new { message = $"Only {from} orders can be moved to {to}." });
+            return ConflictProblem($"Only {from} orders can be moved to {to}.");
         }
 
         order.OrderStatus = to;
@@ -363,50 +443,67 @@ public sealed class ProviderController : ControllerBase
         return Ok(MapOrder(order));
     }
 
-    private async Task<RentalOrder?> FindOwnedOrderAsync(int id, CancellationToken cancellationToken) =>
-        await _context.RentalOrders
+    private async Task<RentalOrder?> FindOwnedOrderAsync(int id, CancellationToken cancellationToken)
+    {
+        var userId = CurrentUserId();
+        return await _context.RentalOrders
             .Include(order => order.Renter)
             .Include(order => order.Equipment)
             .Include(order => order.RentalAgreement)
             .FirstOrDefaultAsync(order => order.OrderId == id
-                && order.Company.OwnerUserId == CurrentUserId()
+                && order.Company.OwnerUserId == userId
                 && order.Company.VerificationStatus == "Approved", cancellationToken);
+    }
 
-    private async Task<Company?> GetOwnedCompanyAsync(CancellationToken cancellationToken) =>
-        await _context.Companies.FirstOrDefaultAsync(company => company.OwnerUserId == CurrentUserId(), cancellationToken);
+    private async Task<Company?> GetOwnedCompanyAsync(CancellationToken cancellationToken)
+    {
+        var userId = CurrentUserId();
+        return await _context.Companies.FirstOrDefaultAsync(company => company.OwnerUserId == userId, cancellationToken);
+    }
 
-    private async Task<Company?> GetApprovedCompanyAsync(CancellationToken cancellationToken) =>
-        await _context.Companies.FirstOrDefaultAsync(company => company.OwnerUserId == CurrentUserId()
+    private async Task<Company?> GetApprovedCompanyAsync(CancellationToken cancellationToken)
+    {
+        var userId = CurrentUserId();
+        return await _context.Companies.FirstOrDefaultAsync(company => company.OwnerUserId == userId
             && company.VerificationStatus == "Approved", cancellationToken);
+    }
 
-    private async Task<string?> ValidateEquipmentRequestAsync(
+    /// <summary>Maps a requested status to the stored value; "Rented" is a derived display status meaning Available.</summary>
+    private static string? NormalizeEquipmentStatus(string? status) => status?.Trim() switch
+    {
+        "Available" or RentedStatus => "Available",
+        "Maintenance" => "Maintenance",
+        _ => null
+    };
+
+    private async Task<(string Field, string Message)?> ValidateEquipmentRequestAsync(
         EquipmentUpsertRequest request,
         bool validateStatus,
-        int rentedUnits,
+        int reservedUnits,
         CancellationToken cancellationToken)
     {
         if (!await _context.Categories.AnyAsync(category => category.CategoryId == request.CategoryId, cancellationToken))
         {
-            return "Choose a valid category.";
+            return ("categoryId", "Choose a valid category.");
         }
-        if (validateStatus && request.Status is not ("Available" or "Maintenance"))
+        if (validateStatus && NormalizeEquipmentStatus(request.Status) is null)
         {
-            return "Choose Available or Maintenance.";
+            return ("status", "Choose Available or Maintenance.");
         }
-        if (request.TotalQuantity < rentedUnits)
+        if (request.TotalQuantity < reservedUnits)
         {
-            return $"{rentedUnits} unit(s) are currently rented, so the total cannot be lower than that.";
+            return ("totalQuantity", $"Up to {reservedUnits} unit(s) are booked on a single day, so the total cannot be lower than that.");
         }
         if (request.Image is { Length: > 0 })
         {
             var extension = Path.GetExtension(request.Image.FileName).ToLowerInvariant();
             if (!AllowedImageExtensions.Contains(extension))
             {
-                return "Only .jpg, .jpeg, .png or .webp images are allowed.";
+                return ("image", "Only .jpg, .jpeg, .png or .webp images are allowed.");
             }
             if (request.Image.Length > MaxImageBytes)
             {
-                return "The image must be 2 MB or smaller.";
+                return ("image", "The image must be 2 MB or smaller.");
             }
         }
 
@@ -438,10 +535,27 @@ public sealed class ProviderController : ControllerBase
         }
     }
 
-    private async Task<ProviderEquipmentDto> LoadEquipmentDtoAsync(int id, CancellationToken cancellationToken) =>
-        await _context.Equipment.AsNoTracking()
-            .Where(item => item.EquipmentId == id)
-            .Select(item => new ProviderEquipmentDto
+    private async Task<ProviderEquipmentDto?> LoadEquipmentDtoAsync(int id, int companyId, CancellationToken cancellationToken)
+    {
+        var item = await _context.Equipment.AsNoTracking()
+            .Include(equipment => equipment.Category)
+            .FirstOrDefaultAsync(equipment => equipment.EquipmentId == id && equipment.CompanyId == companyId, cancellationToken);
+        return item is null ? null : (await MapEquipmentAsync(new[] { item }, cancellationToken))[0];
+    }
+
+    /// <summary>Maps items with today's availability computed from orders, in one extra query.</summary>
+    private async Task<IReadOnlyList<ProviderEquipmentDto>> MapEquipmentAsync(
+        IReadOnlyList<EquipmentModel> items,
+        CancellationToken cancellationToken)
+    {
+        var today = DateTime.Today;
+        var reserved = await _booking.GetReservedUnitsAsync(
+            items.Select(item => item.EquipmentId).ToList(), today, today, cancellationToken);
+
+        return items.Select(item =>
+        {
+            var available = Math.Max(0, item.TotalQuantity - reserved.GetValueOrDefault(item.EquipmentId));
+            return new ProviderEquipmentDto
             {
                 EquipmentId = item.EquipmentId,
                 CategoryId = item.CategoryId,
@@ -452,11 +566,13 @@ public sealed class ProviderController : ControllerBase
                 DailyRate = item.DailyRate,
                 SecurityDeposit = item.SecurityDeposit,
                 TotalQuantity = item.TotalQuantity,
-                AvailableQuantity = item.AvailableQuantity,
-                Status = item.Status,
+                AvailableQuantity = available,
+                Status = item.Status == "Available" && available == 0 ? RentedStatus : item.Status,
                 SpecificTerms = item.SpecificTerms,
                 ImageUrl = item.ImageUrl
-            }).FirstAsync(cancellationToken);
+            };
+        }).ToList();
+    }
 
     private static CompanyDto MapCompany(Company company) => new()
     {
@@ -496,16 +612,6 @@ public sealed class ProviderController : ControllerBase
         CreatedAt = order.CreatedAt,
         AgreementText = order.RentalAgreement?.ContractSnapshotText
     };
-
-    private int CurrentUserId()
-    {
-        var claim = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!int.TryParse(claim, out var userId))
-        {
-            throw new InvalidOperationException("The authenticated provider token has no valid user identifier.");
-        }
-        return userId;
-    }
 
     private static string? NormalizeOptional(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();

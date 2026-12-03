@@ -107,21 +107,82 @@ public class BookingService
         return null;
     }
 
-    /// <summary>Units remaining for a date range after overlapping, non-expired orders are counted.</summary>
-    public async Task<int> GetUnitsAvailableAsync(Equipment equipment, DateTime start, DateTime end, int? excludeOrderId = null)
+    /// <summary>
+    /// Orders that hold units for any day in [start, end]: unexpired Pending, Approved and Active orders.
+    /// This is the single source of truth for availability; <c>Equipment.AvailableQuantity</c> is a
+    /// legacy column that bookings never update, so it must not be used for availability.
+    /// </summary>
+    public IQueryable<RentalOrder> ReservingOrders(DateTime start, DateTime end, int? excludeOrderId = null)
     {
         var now = DateTime.UtcNow;
-        var reserved = await _context.RentalOrders
-            .Where(o => o.EquipmentId == equipment.EquipmentId
-                     && (!excludeOrderId.HasValue || o.OrderId != excludeOrderId.Value)
+        var startDate = start.Date;
+        var endDate = end.Date;
+        return _context.RentalOrders
+            .Where(o => (!excludeOrderId.HasValue || o.OrderId != excludeOrderId.Value)
                      && (o.OrderStatus == OrderStatuses.Pending
                             ? !o.ExpiresAt.HasValue || o.ExpiresAt > now
                             : o.OrderStatus == OrderStatuses.Approved || o.OrderStatus == OrderStatuses.Active)
-                     && o.StartDate <= end.Date
-                     && o.EndDate >= start.Date)
+                     && o.StartDate <= endDate
+                     && o.EndDate >= startDate);
+    }
+
+    /// <summary>Units remaining for a date range after overlapping, non-expired orders are counted.</summary>
+    public async Task<int> GetUnitsAvailableAsync(Equipment equipment, DateTime start, DateTime end, int? excludeOrderId = null)
+    {
+        var reserved = await ReservingOrders(start, end, excludeOrderId)
+            .Where(o => o.EquipmentId == equipment.EquipmentId)
             .SumAsync(o => (int?)o.Quantity) ?? 0;
 
         return Math.Max(0, equipment.TotalQuantity - reserved);
+    }
+
+    /// <summary>Reserved units per equipment item for a date range, in one query (avoids N+1 on lists).</summary>
+    public async Task<Dictionary<int, int>> GetReservedUnitsAsync(
+        IReadOnlyCollection<int> equipmentIds,
+        DateTime start,
+        DateTime end,
+        CancellationToken cancellationToken = default)
+    {
+        if (equipmentIds.Count == 0)
+        {
+            return new Dictionary<int, int>();
+        }
+
+        return await ReservingOrders(start, end)
+            .Where(o => equipmentIds.Contains(o.EquipmentId))
+            .GroupBy(o => o.EquipmentId)
+            .Select(group => new { EquipmentId = group.Key, Reserved = group.Sum(o => o.Quantity) })
+            .ToDictionaryAsync(row => row.EquipmentId, row => row.Reserved, cancellationToken);
+    }
+
+    /// <summary>
+    /// The largest number of units reserved on any single day from <paramref name="fromDate"/> onward.
+    /// A provider cannot lower an item's total quantity below this without breaking accepted bookings.
+    /// </summary>
+    public async Task<int> GetPeakReservedUnitsAsync(int equipmentId, DateTime fromDate, CancellationToken cancellationToken = default)
+    {
+        var orders = await ReservingOrders(fromDate, DateTime.MaxValue.Date)
+            .Where(o => o.EquipmentId == equipmentId)
+            .Select(o => new { o.StartDate, o.EndDate, o.Quantity })
+            .ToListAsync(cancellationToken);
+
+        // Sweep line: +quantity on the first day, -quantity the day after the last day.
+        var peak = 0;
+        var running = 0;
+        foreach (var change in orders
+                     .SelectMany(o => new[]
+                     {
+                         (Day: o.StartDate.Date < fromDate.Date ? fromDate.Date : o.StartDate.Date, Delta: o.Quantity),
+                         (Day: o.EndDate.Date.AddDays(1), Delta: -o.Quantity)
+                     })
+                     .OrderBy(c => c.Day)
+                     .ThenBy(c => c.Delta))
+        {
+            running += change.Delta;
+            peak = Math.Max(peak, running);
+        }
+
+        return peak;
     }
 
     public Task<int> ExpireStaleOrdersAsync()

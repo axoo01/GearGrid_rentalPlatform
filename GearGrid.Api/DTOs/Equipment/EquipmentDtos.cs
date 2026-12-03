@@ -27,12 +27,3 @@ public sealed class CategoryDto
     public int CategoryId { get; set; }
     public string CategoryName { get; set; } = string.Empty;
 }
-
-public sealed class EquipmentListResponse
-{
-    public IReadOnlyList<EquipmentListItemDto> Items { get; set; } = Array.Empty<EquipmentListItemDto>();
-    public int TotalResults { get; set; }
-    public int Page { get; set; }
-    public int PageSize { get; set; }
-    public int TotalPages { get; set; }
-}

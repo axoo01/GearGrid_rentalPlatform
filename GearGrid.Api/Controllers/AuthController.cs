@@ -13,9 +13,8 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace GearGrid.Controllers;
 
-[ApiController]
 [Route("api/[controller]")]
-public sealed class AuthController : ControllerBase
+public sealed class AuthController : ApiControllerBase
 {
     private readonly ApplicationDbContext _context;
     private readonly IConfiguration _configuration;
@@ -27,7 +26,11 @@ public sealed class AuthController : ControllerBase
         _configuration = configuration;
     }
 
+    /// <summary>Creates a Renter or Provider account and signs it in. Returns 201 with the JWT.</summary>
     [HttpPost("register")]
+    [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<AuthResponse>> Register(RegisterRequest request, CancellationToken cancellationToken)
     {
         var normalizedEmail = NormalizeEmail(request.Email);
@@ -36,7 +39,7 @@ public sealed class AuthController : ControllerBase
 
         if (emailExists)
         {
-            return Conflict(new { message = "An account with this email already exists." });
+            return ConflictProblem("An account with this email already exists.");
         }
 
         var user = new User
@@ -55,13 +58,16 @@ public sealed class AuthController : ControllerBase
         }
         catch (DbUpdateException exception) when (IsUniqueConstraintViolation(exception))
         {
-            return Conflict(new { message = "An account with this email already exists." });
+            return ConflictProblem("An account with this email already exists.");
         }
 
-        return Ok(CreateAuthResponse(user));
+        return CreatedAtAction(nameof(Me), null, CreateAuthResponse(user));
     }
 
     [HttpPost("login")]
+    [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<AuthResponse>> Login(LoginRequest request, CancellationToken cancellationToken)
     {
         var normalizedEmail = NormalizeEmail(request.Email);
@@ -70,7 +76,7 @@ public sealed class AuthController : ControllerBase
 
         if (user is null || _passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.Password) == PasswordVerificationResult.Failed)
         {
-            return Unauthorized(new { message = "Invalid email or password." });
+            return UnauthorizedProblem("Invalid email or password.");
         }
 
         return Ok(CreateAuthResponse(user));
@@ -78,7 +84,9 @@ public sealed class AuthController : ControllerBase
 
     [HttpGet("me")]
     [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
-    public IActionResult Me()
+    [ProducesResponseType(typeof(CurrentUserDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public ActionResult<CurrentUserDto> Me()
     {
         var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
         var fullName = User.FindFirstValue(ClaimTypes.Name);
@@ -90,10 +98,10 @@ public sealed class AuthController : ControllerBase
             || string.IsNullOrWhiteSpace(email)
             || string.IsNullOrWhiteSpace(role))
         {
-            return Unauthorized();
+            return UnauthorizedProblem("The token is missing required user claims.");
         }
 
-        return Ok(new { UserId = userId, FullName = fullName, Email = email, Role = role });
+        return Ok(new CurrentUserDto { UserId = userId, FullName = fullName, Email = email, Role = role });
     }
 
     private AuthResponse CreateAuthResponse(User user)

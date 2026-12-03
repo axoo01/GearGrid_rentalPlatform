@@ -1,5 +1,6 @@
 using GearGrid.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace GearGrid.Data;
 
@@ -64,5 +65,22 @@ public class ApplicationDbContext : DbContext
             .WithOne(agreement => agreement.RentalOrder)
             .HasForeignKey<RentalAgreement>(agreement => agreement.OrderId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // Timestamps are written as UTC but SQL Server datetime2 does not store DateTimeKind, so values
+        // read back as Unspecified and serialize without a "Z". Mark them UTC on read so clients parse
+        // them correctly. Calendar dates (RentalOrder.StartDate/EndDate) are deliberately left alone.
+        var utc = new ValueConverter<DateTime, DateTime>(
+            value => value,
+            value => DateTime.SpecifyKind(value, DateTimeKind.Utc));
+        var nullableUtc = new ValueConverter<DateTime?, DateTime?>(
+            value => value,
+            value => value.HasValue ? DateTime.SpecifyKind(value.Value, DateTimeKind.Utc) : value);
+
+        modelBuilder.Entity<User>().Property(user => user.CreatedAt).HasConversion(utc);
+        modelBuilder.Entity<Company>().Property(company => company.CreatedAt).HasConversion(utc);
+        modelBuilder.Entity<Company>().Property(company => company.VerifiedAt).HasConversion(nullableUtc);
+        modelBuilder.Entity<RentalOrder>().Property(order => order.CreatedAt).HasConversion(utc);
+        modelBuilder.Entity<RentalOrder>().Property(order => order.ExpiresAt).HasConversion(nullableUtc);
+        modelBuilder.Entity<RentalAgreement>().Property(agreement => agreement.AcceptedAt).HasConversion(utc);
     }
 }

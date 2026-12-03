@@ -1,0 +1,82 @@
+.hero {
+  display: grid;
+  gap: var(--space-6);
+  padding-block: var(--space-7);
+
+  @media (min-width: 900px) {
+    grid-template-columns: 1.2fr 1fr;
+    align-items: center;
+    padding-block: var(--space-8);
+  }
+
+  h1 {
+    font-size: var(--fs-hero);
+    font-weight: var(--fw-bold);
+  }
+
+  &__copy p {
+    max-width: 52ch;
+    margin-top: var(--space-4);
+    color: var(--text-secondary);
+    font-size: var(--fs-lg);
+  }
+
+  &__cta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-top: var(--space-5);
+  }
+}
+
+.preview {
+  padding: var(--space-5);
+
+  h2 {
+    font-size: var(--fs-xl);
+  }
+
+  p {
+    margin-top: var(--space-2);
+    color: var(--text-secondary);
+  }
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pill {
+  --pill-fg: var(--status-pending);
+  --pill-bg: var(--status-pending-bg);
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--pill-bg);
+  color: var(--pill-fg);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+
+  &::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  @each $status in pending, approved, active, completed, rejected, cancelled, expired {
+    &[data-status='#{$status}'] {
+      --pill-fg: var(--status-#{$status});
+      --pill-bg: var(--status-#{$status}-bg);
+    }
+  }
+}

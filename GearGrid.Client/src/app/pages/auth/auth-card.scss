@@ -6,9 +6,33 @@
   display: block;
 }
 
+/* Heading shares the top row with the modal's close button, so it leaves room on the right */
+.auth__head {
+  padding-right: 44px;
+}
+
+.auth__eyebrow {
+  color: var(--text-tertiary);
+  font-size: var(--fs-sm);
+}
+
 .auth__title {
+  margin-top: 2px;
   font-size: var(--fs-xl);
   font-weight: var(--fw-bold);
+}
+
+.auth__switch {
+  margin-top: var(--space-4);
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+  text-align: center;
+
+  a {
+    color: var(--text-primary);
+    font-weight: var(--fw-semibold);
+    text-underline-offset: 3px;
+  }
 }
 
 .auth__lede {
@@ -20,7 +44,7 @@
 .auth__form {
   display: grid;
   gap: var(--space-3);
-  margin-top: var(--space-5);
+  margin-top: var(--space-4);
 
   .alert {
     margin: 0;

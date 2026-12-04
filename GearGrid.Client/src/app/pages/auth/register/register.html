@@ -1,5 +1,8 @@
-<h2 class="auth__title" id="auth-title">Create your account</h2>
-<p class="auth__lede">Takes less than a minute.</p>
+<header class="auth__head">
+  <p class="auth__eyebrow">Join GearGrid</p>
+  <h2 class="auth__title" id="auth-title">Create your account</h2>
+  <p class="auth__lede">Rent equipment or share your gear with the community.</p>
+</header>
 
 <form class="auth__form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
   @if (formError(); as message) {
@@ -92,3 +95,8 @@
     {{ submitting() ? 'Creating account…' : 'Create account' }}
   </button>
 </form>
+
+<p class="auth__switch">
+  Already have an account?
+  <a routerLink="/login" queryParamsHandling="preserve" [replaceUrl]="true">Log in</a>
+</p>

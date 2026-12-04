@@ -36,6 +36,8 @@
   --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 40px -8px rgba(0, 0, 0, 0.55);
   --glass-shadow-lg: 0 24px 80px -12px rgba(0, 0, 0, 0.7);
   --scrim: rgba(5, 6, 8, 0.55);
+  /* Behind full-page modals (auth): dark in both themes, so the light glass modal stands out too */
+  --overlay-scrim: rgba(5, 6, 8, 0.62);
 
   /* Text */
   --text-primary: rgba(255, 255, 255, 0.94);

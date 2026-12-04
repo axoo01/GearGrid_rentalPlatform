@@ -19,27 +19,22 @@
     animation: modal-in var(--dur-slow) var(--ease-spring);
   }
 
-  /* Theme-tinted overlay: dark in dark mode, light in light mode (--scrim), with a soft blur */
+  /* Dark overlay in both themes, with a soft blur */
   &::backdrop {
-    background: var(--scrim);
+    background: var(--overlay-scrim);
     backdrop-filter: blur(10px) saturate(120%);
   }
 
   &__body {
-    padding: var(--space-4) var(--space-5) var(--space-5);
-  }
-
-  &__top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    margin-bottom: var(--space-5);
+    position: relative;
+    padding: var(--space-5);
   }
 
   &__close {
+    position: absolute;
+    top: var(--space-4);
+    right: var(--space-4);
     display: grid;
-    flex: none;
     place-items: center;
     width: 36px;
     height: 36px;
@@ -64,37 +59,6 @@
       stroke: currentColor;
       stroke-width: 2;
       stroke-linecap: round;
-    }
-  }
-}
-
-.auth-tabs {
-  display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-pill);
-  background: var(--glass-bg-thin);
-
-  &__tab {
-    padding: 6px var(--space-4);
-    border-radius: var(--radius-pill);
-    color: var(--text-secondary);
-    font-size: var(--fs-sm);
-    font-weight: var(--fw-semibold);
-    text-decoration: none;
-    transition:
-      background var(--dur-fast) var(--ease-out),
-      color var(--dur-fast) var(--ease-out);
-
-    &:hover {
-      color: var(--text-primary);
-    }
-
-    &--active {
-      background: var(--glass-sheen), var(--glass-bg-hover);
-      box-shadow: var(--glass-inner-glow);
-      color: var(--text-primary);
     }
   }
 }

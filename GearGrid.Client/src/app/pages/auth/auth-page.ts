@@ -1,35 +1,27 @@
 import { DOCUMENT } from '@angular/common';
 import { Component, DestroyRef, ElementRef, afterNextRender, inject, input, viewChild } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { Home } from '../home/home';
 import { AuthMode } from './auth-routing';
 import { Login } from './login/login';
 import { Register } from './register/register';
 
 /**
- * /login and /register: the home page stays visible (inert) behind a theme-tinted scrim, with a compact
- * glass modal on top. Tabs switch between the two forms without reloading the page behind. Closing the
- * modal (×, Escape or a click on the backdrop) goes back to the home page.
+ * /login and /register: the home page stays visible (inert) behind a dark overlay, with a compact glass
+ * modal on top. The link under each form switches to the other without reloading the page behind.
+ * Closing the modal (×, Escape or a click on the backdrop) goes back to the home page.
  */
 @Component({
   selector: 'app-auth-page',
-  imports: [RouterLink, Home, Login, Register],
+  imports: [Home, Login, Register],
   template: `
     <app-home inert aria-hidden="true" />
 
     <dialog #dialog class="auth-modal" aria-labelledby="auth-title" (cancel)="$event.preventDefault(); close()" (click)="onDialogClick($event)">
       <div class="auth-modal__body">
-      <div class="auth-modal__top">
-        <nav class="auth-tabs" aria-label="Account">
-          <a class="auth-tabs__tab" routerLink="/login" queryParamsHandling="preserve" [replaceUrl]="true"
-            [class.auth-tabs__tab--active]="mode() === 'login'" [attr.aria-current]="mode() === 'login' ? 'page' : null">Log in</a>
-          <a class="auth-tabs__tab" routerLink="/register" queryParamsHandling="preserve" [replaceUrl]="true"
-            [class.auth-tabs__tab--active]="mode() === 'register'" [attr.aria-current]="mode() === 'register' ? 'page' : null">Sign up</a>
-        </nav>
-        <button type="button" class="auth-modal__close" aria-label="Close" (click)="close()">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
-        </button>
-      </div>
+      <button type="button" class="auth-modal__close" aria-label="Close" (click)="close()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+      </button>
 
       @if (mode() === 'register') {
         <app-register [returnUrl]="returnUrl()" [role]="role()" />

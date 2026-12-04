@@ -164,7 +164,7 @@ The Angular client adapts the team's proposed layout into a translucent "liquid 
 | Background | `--bg-base`, `--bg-ambient-1/2/3`, `--bg-gradient` (the three ambient fields also drift slowly behind everything via `body::before`) | `#0b0c10` + amber/indigo/teal glows | `#f3f4f7` + stronger glows |
 | Glass | `--glass-bg-thin`, `--glass-bg`, `--glass-bg-thick`, `--glass-bg-hover` | white at 4% / 7% / `rgba(22,24,30,.72)` / 10% | white at 45% / 62% / 80% / 78% |
 | Glass edges & sheen | `--glass-border`, `--glass-highlight`, `--glass-inner-glow` (specular top/left, faint bottom reflection, inner glow), `--glass-sheen` (top-lit gradient laid over glass fills), `--glass-bg-nav` (clearer navbar glass), `--btn-gloss` (primary button highlight) | white 10% / 18%, sheen 7% | ink 8% / white 95%, sheen 50% |
-| Blur & depth | `--glass-blur-sm/-/-lg` (12/24/40px + saturate), `--glass-shadow`, `--glass-shadow-lg`, `--scrim` | deep black shadows | soft ink shadows |
+| Blur & depth | `--glass-blur-sm/-/-lg` (12/24/40px + saturate), `--glass-shadow`, `--glass-shadow-lg`, `--scrim`, `--overlay-scrim` (dark in both themes, behind the auth modal) | deep black shadows | soft ink shadows |
 | Text | `--text-primary`, `--text-secondary`, `--text-tertiary`, `--text-on-accent` | white 94% / 68% / 52% | ink 92% / 66% / 62% |
 | Accent (amber) | `--accent-primary`, `-hover`, `-press`, `--accent-soft`, `--focus-ring` | `#f5a83c` | `#e08e1b` (contrast-adjusted) |
 | Inputs | `--input-bg`, `--input-border`, `--input-border-focus`, `--input-placeholder` | white 5% / 12% | white 70% / ink 14% |

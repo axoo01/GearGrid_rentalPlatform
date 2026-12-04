@@ -1,5 +1,8 @@
-<h2 class="auth__title" id="auth-title">Welcome back</h2>
-<p class="auth__lede">Log in to book and manage your rentals.</p>
+<header class="auth__head">
+  <p class="auth__eyebrow">Welcome back</p>
+  <h2 class="auth__title" id="auth-title">Log in to GearGrid</h2>
+  <p class="auth__lede">Pick up where you left off.</p>
+</header>
 
 <form class="auth__form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
   @if (formError(); as message) {
@@ -48,3 +51,8 @@
     {{ submitting() ? 'Logging in…' : 'Log in' }}
   </button>
 </form>
+
+<p class="auth__switch">
+  New to GearGrid?
+  <a routerLink="/register" queryParamsHandling="preserve" [replaceUrl]="true">Create an account</a>
+</p>

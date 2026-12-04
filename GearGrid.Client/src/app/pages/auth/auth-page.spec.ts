@@ -48,13 +48,15 @@ describe('Auth modal page', () => {
     expect(element.querySelector('app-home')!.hasAttribute('inert')).toBe(true);
     expect(element.querySelector('dialog.auth-modal')!.hasAttribute('open')).toBe(true);
     expect(element.querySelector('#login-email')).not.toBeNull();
-    expect(element.querySelector('.auth-tabs__tab--active')!.textContent).toContain('Log in');
+    expect(element.querySelector('.auth__eyebrow')!.textContent).toContain('Welcome back');
+    expect(element.querySelector('.auth__switch a')!.getAttribute('href')).toBe('/register');
     expect(document.title).toBe('Log in · GearGrid');
   });
 
-  it('switches to sign-up in place, keeping the page and query params', async () => {
+  it('switches to sign-up in place from the link under the form, keeping the page and query params', async () => {
     const element = await open('/login?returnUrl=%2Frentals');
     const home = element.querySelector('app-home');
+    expect(element.querySelector('.auth__switch a')!.getAttribute('href')).toBe('/register?returnUrl=%2Frentals');
 
     await harness.navigateByUrl('/register?returnUrl=%2Frentals');
     const after = harness.routeNativeElement as HTMLElement;
@@ -63,7 +65,8 @@ describe('Auth modal page', () => {
     expect(after.querySelector('#reg-name')).not.toBeNull();
     expect(after.querySelector('#login-email')).toBeNull();
     expect(document.title).toBe('Create account · GearGrid');
-    expect(after.querySelector('.auth-tabs__tab--active')!.getAttribute('href')).toBe('/register?returnUrl=%2Frentals');
+    expect(after.querySelector('.auth__eyebrow')!.textContent).toContain('Join GearGrid');
+    expect(after.querySelector('.auth__switch a')!.getAttribute('href')).toBe('/login?returnUrl=%2Frentals');
   });
 
   it('preselects the Provider role from ?role=Provider', async () => {

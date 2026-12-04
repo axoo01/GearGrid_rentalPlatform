@@ -4,6 +4,17 @@
   z-index: var(--z-nav);
   display: block;
   padding-top: var(--space-3);
+
+  /* Page content scrolls under the floating bar; fade it out in the gap above and around the bar
+     so cards and filters never show through above the nav. */
+  &::before {
+    position: absolute;
+    inset: 0 0 calc(-1 * var(--space-3));
+    z-index: -1;
+    background: linear-gradient(to bottom, var(--bg-base) 45%, transparent);
+    content: '';
+    pointer-events: none;
+  }
 }
 
 .nav {

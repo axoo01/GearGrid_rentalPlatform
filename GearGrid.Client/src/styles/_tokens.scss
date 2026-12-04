@@ -83,6 +83,16 @@
   /* For filter: drop-shadow() on a wrapper, so the shadow follows the perforated (masked) edge */
   --paper-drop-shadow: drop-shadow(0 16px 22px rgba(0, 0, 0, 0.5));
 
+  /* Text over photos (home hero, card images). The same in both themes: a photo is always the backdrop,
+     so text sits on a dark ink scrim and stays white. */
+  --media-ink: rgba(7, 8, 11, 0.86);
+  --media-ink-soft: rgba(7, 8, 11, 0.38);
+  --media-text: rgba(255, 255, 255, 0.96);
+  --media-text-secondary: rgba(255, 255, 255, 0.8);
+  --media-chip-bg: rgba(12, 14, 18, 0.5);
+  --media-chip-border: rgba(255, 255, 255, 0.18);
+  --media-fallback: #1a1d24;
+
   /* Typography */
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
   --font-display: 'Inter', -apple-system, 'SF Pro Display', var(--font-sans);

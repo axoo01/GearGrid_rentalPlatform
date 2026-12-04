@@ -170,6 +170,7 @@ The Angular client adapts the team's proposed layout into a translucent "liquid 
 | Inputs | `--input-bg`, `--input-border`, `--input-border-focus`, `--input-placeholder` | white 5% / 12% | white 70% / ink 14% |
 | Status | `--status-{pending,approved,active,completed,rejected,cancelled,expired,maintenance}` (+ `-bg`), `--danger`, `--text-on-danger` | amber, green, blue, zinc, red, zinc, orange | darker equivalents |
 | Paper | `--paper-bg`, `--paper-text`, `--paper-text-muted`, `--paper-rule`, `--paper-accent`, `--paper-shadow`, `--paper-drop-shadow` (filter for the perforated receipt) | `#f4eee2` | `#fffaf0` |
+| Media (text over photos) | `--media-ink`, `--media-ink-soft` (scrim stops), `--media-text`, `--media-text-secondary`, `--media-chip-bg`, `--media-chip-border`, `--media-fallback` | white text on a dark ink scrim | same (a photo is always the backdrop) |
 | Type | `--font-sans`, `--font-display`, `--font-mono`, `--fs-xs … --fs-hero`, `--fw-*`, `--tracking-tight` | Inter / SF Pro fallback, JetBrains Mono | same |
 | Space & radius | `--space-1 … --space-8` (4–64px), `--radius-sm/md/lg/xl/pill` (10/14/22/28/999px), `--container-max` (1152px) | | |
 | Motion | `--ease-spring`, `--ease-out`, `--dur-fast/base/slow` (140/240/420ms) | | |
@@ -178,5 +179,6 @@ Small text on glass must keep at least 4.5:1 contrast, which is why `--text-tert
 
 ## Static Assets
 
-- `GearGrid.Api/wwwroot/images/equipment/mock-*` contains tracked mock catalog images.
+- `GearGrid.Api/wwwroot/images/equipment/mock-*` contains tracked mock catalog images. They are 4:3 photos (1600×1195 JPG, under 200 KB), with the subject kept in the upper two-thirds because the card overlays its title on the bottom of the image.
+- `GearGrid.Client/public/images/hero.jpg` is the home page hero background (served at `/images/hero.jpg`).
 - User-uploaded equipment images are local runtime data and ignored by Git; do not commit them.

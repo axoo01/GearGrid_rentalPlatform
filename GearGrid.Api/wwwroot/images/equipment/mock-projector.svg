@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" role="img" aria-labelledby="title">
-  <title id="title">Mock projector and screen</title>
-  <defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#292540"/><stop offset="1" stop-color="#3f6683"/></linearGradient></defs>
-  <rect width="800" height="520" fill="url(#bg)"/><circle cx="400" cy="245" r="180" fill="#e3d4ff" opacity=".1"/>
-  <rect x="170" y="90" width="285" height="205" rx="12" fill="#ecf4f8" stroke="#8be9fd" stroke-width="6"/><path d="m200 260 65-78 48 48 58-80 60 110Z" fill="#5a9a9e"/><circle cx="240" cy="135" r="18" fill="#f2c879"/>
-  <rect x="280" y="340" width="230" height="95" rx="28" fill="#202d3f" stroke="#a8d7e8" stroke-width="5"/><circle cx="475" cy="387" r="27" fill="#17202c" stroke="#8be9fd" stroke-width="5"/><path d="M455 360 430 290" stroke="#8be9fd" stroke-width="5" opacity=".5"/>
-  <text x="400" y="485" text-anchor="middle" fill="#f3f6fc" font-family="Arial,sans-serif" font-size="26" letter-spacing="5">MOCK EQUIPMENT</text>
-</svg>

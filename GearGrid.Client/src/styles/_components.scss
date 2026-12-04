@@ -75,7 +75,9 @@
   padding: 0 var(--space-1) 0 var(--space-3);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-pill);
-  background: var(--accent-soft);
+  background: var(--glass-sheen), var(--accent-soft);
+  backdrop-filter: var(--glass-blur-sm);
+  box-shadow: var(--glass-inner-glow);
   font-size: var(--fs-sm);
 
   &__remove {

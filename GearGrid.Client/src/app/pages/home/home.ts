@@ -10,6 +10,9 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { Receipt } from '../../shared/receipt/receipt';
 import { HomeHero } from './hero/home-hero';
 
+/** Two full rows of three on desktop. */
+export const FEATURED_COUNT = 6;
+
 type Featured = { status: 'loading' } | { status: 'ready'; items: EquipmentListItem[] } | { status: 'error' };
 
 @Component({
@@ -21,11 +24,11 @@ type Featured = { status: 'loading' } | { status: 'ready'; items: EquipmentListI
 export class Home {
   protected readonly auth = inject(AuthService);
 
-  protected readonly skeletons = [0, 1, 2];
+  protected readonly skeletons = [0, 1, 2, 3, 4, 5];
 
   protected readonly featured = toSignal(
     inject(EquipmentService)
-      .search({ sort: 'newest', pageSize: 3 })
+      .search({ sort: 'newest', pageSize: FEATURED_COUNT })
       .pipe(
         map((page): Featured => ({ status: 'ready', items: page.items })),
         catchError(() => of<Featured>({ status: 'error' })),

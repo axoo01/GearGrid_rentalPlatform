@@ -2,40 +2,42 @@
   display: block;
 }
 
-/* ── Hero: full-width photo, dark ink scrim, white type. Same in both themes (the photo is the backdrop). */
+/* ── Hero: edge-to-edge photo that runs up under the floating navbar and melts into the page at the bottom.
+   Dark ink scrim + white type in both themes (the photo is the backdrop). */
 .hero {
-  padding-top: var(--space-4);
+  margin-top: calc(-1 * var(--nav-height));
 }
 
 .hero__frame {
   position: relative;
   display: flex;
   align-items: flex-end;
-  min-height: clamp(560px, 78vh, 720px);
+  min-height: clamp(620px, 100svh, 880px);
+  padding-top: var(--nav-height);
   overflow: hidden;
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-xl);
   background: var(--media-fallback);
-  box-shadow: var(--glass-inner-glow), var(--glass-shadow-lg);
   isolation: isolate;
 
   @media (min-width: 960px) {
     align-items: center;
   }
 
-  /* Scrim: strong at the bottom on phones (text sits low); strong on the left from tablet up. */
+  /* Scrim: strong at the bottom on phones (text sits low); strong on the left from tablet up.
+     The last layer fades the photo into the page background so it has no hard bottom edge. */
   &::after {
     position: absolute;
     inset: 0;
     z-index: -1;
     background:
+      linear-gradient(to top, var(--bg-base) 0, transparent 96px),
       linear-gradient(to top, var(--media-ink) 0%, var(--media-ink) 35%, var(--media-ink-soft) 70%, transparent 100%);
     content: '';
 
     @media (min-width: 960px) {
       background:
-        linear-gradient(to right, var(--media-ink) 0%, var(--media-ink-soft) 55%, transparent 80%),
-        linear-gradient(to top, var(--media-ink-soft) 0%, transparent 40%);
+        linear-gradient(to top, var(--bg-base) 0, transparent 120px),
+        linear-gradient(to right, var(--media-ink) 0%, var(--media-ink-soft) 50%, transparent 78%),
+        linear-gradient(to bottom, var(--media-ink-soft) 0, transparent 180px);
     }
   }
 }
@@ -61,14 +63,16 @@
 }
 
 .hero__content {
-  width: 100%;
-  max-width: 640px;
-  padding: var(--space-7) var(--space-5) var(--space-6);
+  padding-block: var(--space-7) calc(var(--space-8) + var(--space-7));
   color: var(--media-text);
 
-  @media (min-width: 768px) {
-    padding: var(--space-8) var(--space-7);
+  @media (min-width: 960px) {
+    padding-block: var(--space-8);
   }
+}
+
+.hero__copy {
+  max-width: 640px;
 }
 
 .hero__eyebrow {
@@ -97,7 +101,6 @@
   font-size: var(--fs-hero);
   font-weight: var(--fw-bold);
   line-height: 1.05;
-  letter-spacing: var(--tracking-tight);
 }
 
 .hero__line {
@@ -147,7 +150,6 @@
 }
 
 .hero__search-icon {
-  flex: none;
   width: 20px;
   height: 20px;
   margin-left: var(--space-3);

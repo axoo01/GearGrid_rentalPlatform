@@ -5,17 +5,20 @@ using Microsoft.EntityFrameworkCore;
 namespace GearGrid.Data;
 
 /// <summary>
-/// Development-only demo data: two approved mock providers with five equipment listings, and a test renter.
+/// Development-only demo data: two approved mock providers with six equipment listings, and a test renter.
 /// Runs on every Development start and only fills in what is missing, so it is safe on existing databases.
 /// Mock listings are matched by asset code; their name, description and image are kept in sync with the
-/// definitions below, while everything else (rates, quantities, status) is left as edited.
-/// Mock equipment names end in " M" and their images live in wwwroot/images/equipment/mock-*.
+/// definitions below, while everything else (rates, quantities, status) is left as edited. Mock company
+/// names and default terms are kept in sync the same way.
+/// Mock company and equipment names end in " M" and their images live in wwwroot/images/equipment/mock-*.
 /// </summary>
 public static class DevDataSeeder
 {
     private const string DemoProviderPassword = "DemoProvider@123";
     private const string TestRenterPassword = "Renter@123";
     private const string MockDescriptionNote = " (Mock data for development and testing.)";
+    private const string MockCompanyDescription = "Development demo provider. This mock company and its listings are sample data.";
+    private const string MockCompanyTerms = "Please treat this listing and rental agreement as demonstration data only.";
 
     private sealed record ProviderSeed(string Email, string Name, string Phone, string CompanyName, string Registration, string City, string Address);
 
@@ -32,8 +35,8 @@ public static class DevDataSeeder
 
     private static readonly ProviderSeed[] Providers =
     {
-        new("demo.events@geargrid.local", "Demo Events Provider", "+250780000101", "[MOCK] Kigali Event Gear", "MOCK-KEG-001", "Kigali", "KG 7 Ave, Kigali"),
-        new("demo.production@geargrid.local", "Demo Production Provider", "+250780000102", "[MOCK] Stage & Power Rentals", "MOCK-SPR-002", "Kigali", "KN 5 Rd, Kigali"),
+        new("demo.events@geargrid.local", "Demo Events Provider", "+250780000101", "Kigali Event Gear M", "MOCK-KEG-001", "Kigali", "KG 7 Ave, Kigali"),
+        new("demo.production@geargrid.local", "Demo Production Provider", "+250780000102", "Stage & Power Rentals M", "MOCK-SPR-002", "Kigali", "KN 5 Rd, Kigali"),
     };
 
     private static readonly EquipmentSeed[] EquipmentItems =
@@ -53,6 +56,9 @@ public static class DevDataSeeder
         new(0, "Staging & Rigging", "Modular Stage Platform M", "MOCK-STAGE-001",
             "Modular stage decks on adjustable aluminium legs with access steps, for a performance area or presentation platform.",
             80000m, 200000m, 4, "/images/equipment/mock-stage.jpg"),
+        new(0, "Audio & Lighting", "JBL Speaker with Mic M", "MOCK-SPK-001",
+            "A portable party speaker with an LED ring light, Bluetooth and two wireless microphones. Suits birthdays, karaoke nights and small gatherings.",
+            35000m, 70000m, 3, "/images/equipment/mock-jbl-speaker.jpg"),
     };
 
     public static async Task SeedAsync(IServiceProvider serviceProvider)
@@ -118,16 +124,23 @@ public static class DevDataSeeder
                     OwnerUserId = user.UserId,
                     CompanyName = definition.CompanyName,
                     RegistrationNumber = definition.Registration,
-                    Description = "Development demo provider. This mock company and its listings are sample data.",
+                    Description = MockCompanyDescription,
                     BusinessPhone = definition.Phone,
                     BusinessEmail = definition.Email,
                     City = definition.City,
                     PhysicalAddress = definition.Address,
-                    DefaultTermsAndConditions = "[MOCK] Please treat this listing and rental agreement as demonstration data only.",
+                    DefaultTermsAndConditions = MockCompanyTerms,
                     VerificationStatus = "Approved",
                     VerifiedAt = DateTime.UtcNow
                 };
                 context.Companies.Add(company);
+                await context.SaveChangesAsync();
+            }
+            else if (company.CompanyName != definition.CompanyName || company.DefaultTermsAndConditions != MockCompanyTerms)
+            {
+                // Keep mock names in step with the definitions above (e.g. the old "[MOCK] …" prefix becomes " M").
+                company.CompanyName = definition.CompanyName;
+                company.DefaultTermsAndConditions = MockCompanyTerms;
                 await context.SaveChangesAsync();
             }
 

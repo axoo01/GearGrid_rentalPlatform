@@ -2,110 +2,116 @@
   display: block;
 }
 
+/* The photo is the card: no frame, just rounded corners, a hairline edge and soft depth. */
 .card {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  padding: var(--space-2);
-  color: inherit;
-  text-decoration: none;
-  transition:
-    transform var(--dur-base) var(--ease-spring),
-    background var(--dur-fast) var(--ease-out),
-    box-shadow var(--dur-base) var(--ease-out);
-
-  &:hover {
-    background: var(--glass-bg-hover);
-    box-shadow: var(--glass-inner-glow), var(--glass-shadow-lg);
-    transform: translateY(-3px);
-  }
-
-  &:hover img {
-    transform: scale(1.045);
-  }
-
-  &:hover .card__cta {
-    background: var(--accent-primary);
-    border-color: var(--accent-primary);
-    color: var(--text-on-accent);
-
-    svg {
-      transform: translateX(2px);
-    }
-  }
-}
-
-/* Photo frame: concentric with the card (inner radius = outer radius − padding) */
-.card__media {
   position: relative;
   display: grid;
   place-items: center;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 20 / 21;
   overflow: hidden;
-  border-radius: calc(var(--radius-lg) - var(--space-2));
+  border-radius: var(--radius-lg);
   background: var(--media-fallback);
+  box-shadow:
+    inset 0 0 0 1px var(--media-chip-border),
+    var(--glass-shadow);
+  color: var(--media-text);
+  text-decoration: none;
   isolation: isolate;
+  transition:
+    transform var(--dur-base) var(--ease-spring),
+    box-shadow var(--dur-base) var(--ease-out);
 
-  img {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    transition: transform var(--dur-slow) var(--ease-out);
-  }
-
-  /* Bottom scrim so the white title stays readable on any photo */
+  /* Soft scrim under the glass bar so its edge never sits on a bright patch of photo */
   &::after {
     position: absolute;
-    inset: 40% 0 0;
-    z-index: 1;
-    background: linear-gradient(to top, var(--media-ink) 0%, var(--media-ink-soft) 55%, transparent 100%);
+    inset: 55% 0 0;
+    z-index: 0;
+    background: linear-gradient(to top, var(--media-ink-soft) 0%, transparent 100%);
     content: '';
     pointer-events: none;
   }
 
+  &:hover {
+    box-shadow:
+      inset 0 0 0 1px var(--media-chip-border),
+      var(--glass-shadow-lg);
+    transform: translateY(-3px);
+  }
+
+  &:hover .card__img {
+    transform: scale(1.05);
+  }
+
+  &:hover .card__bar {
+    background: var(--media-sheen), var(--media-ink-soft);
+  }
+
+  &:hover .card__go {
+    background: var(--accent-primary);
+    color: var(--text-on-accent);
+
+    svg {
+      transform: translateX(1px);
+    }
+  }
+
+  &:focus-visible {
+    box-shadow:
+      inset 0 0 0 1px var(--media-chip-border),
+      var(--focus-ring);
+  }
+
   &--empty {
     background:
-      radial-gradient(70% 60% at 50% 35%, var(--accent-soft), transparent 70%),
+      radial-gradient(70% 55% at 50% 38%, var(--accent-soft), transparent 70%),
       var(--media-fallback);
   }
 }
 
+.card__img {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--dur-slow) var(--ease-out);
+}
+
 .card__icon {
-  width: 52px;
-  height: 52px;
-  margin-bottom: 18%;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 22%;
   color: var(--media-text-secondary);
 }
 
+/* Glass chips on the photo */
 .card__chip {
   position: absolute;
-  top: var(--space-2);
-  z-index: 2;
+  top: var(--space-3);
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  max-width: calc(50% - var(--space-3));
+  max-width: calc(50% - var(--space-4));
   padding: 3px var(--space-2);
   overflow: hidden;
   border: 1px solid var(--media-chip-border);
   border-radius: var(--radius-pill);
   background: var(--media-chip-bg);
-  -webkit-backdrop-filter: var(--glass-blur-sm);
   backdrop-filter: var(--glass-blur-sm);
-  color: var(--media-text);
+  box-shadow: inset 0 1px 0 0 var(--media-chip-border);
   font-size: var(--fs-xs);
   font-weight: var(--fw-medium);
   white-space: nowrap;
   text-overflow: ellipsis;
 
   &--category {
-    left: var(--space-2);
+    left: var(--space-3);
   }
 
   &--stock {
-    right: var(--space-2);
+    right: var(--space-3);
   }
 }
 
@@ -123,24 +129,36 @@
   }
 }
 
-.card__overlay {
+/* Frosted glass bar floating inside the bottom edge (inner radius = card radius − inset) */
+.card__bar {
   position: absolute;
-  inset: auto 0 0;
-  z-index: 2;
-  padding: var(--space-6) var(--space-4) var(--space-3);
-  color: var(--media-text);
+  inset: auto var(--space-2) var(--space-2);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border: 1px solid var(--media-chip-border);
+  border-radius: calc(var(--radius-lg) - var(--space-2));
+  background: var(--media-sheen), var(--media-chip-bg);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    inset 0 1px 0 0 var(--media-chip-border),
+    0 8px 24px -10px var(--media-ink);
+}
+
+.card__text {
+  flex: 1;
+  min-width: 0;
 }
 
 .card__title {
-  display: -webkit-box;
   overflow: hidden;
   font-size: var(--fs-md);
   font-weight: var(--fw-semibold);
   line-height: 1.25;
-  letter-spacing: -0.01em;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .card__meta {
@@ -152,42 +170,38 @@
   text-overflow: ellipsis;
 }
 
-.card__footer {
+.card__aside {
   display: flex;
+  flex: none;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-2);
-  margin-top: auto;
-  padding: var(--space-3) var(--space-2) var(--space-1);
 }
 
 .card__price {
-  font-size: var(--fs-md);
+  display: grid;
+  line-height: 1.15;
+  text-align: right;
 
   strong {
+    font-size: var(--fs-sm);
     font-weight: var(--fw-bold);
-    letter-spacing: -0.01em;
   }
 
   span {
-    color: var(--text-tertiary);
+    color: var(--media-text-secondary);
     font-size: var(--fs-xs);
   }
 }
 
-.card__cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 5px var(--space-2) 5px var(--space-3);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-pill);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-semibold);
-  white-space: nowrap;
+.card__go {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--media-chip-border);
+  border-radius: 50%;
   transition:
     background var(--dur-fast) var(--ease-out),
-    border-color var(--dur-fast) var(--ease-out),
     color var(--dur-fast) var(--ease-out);
 
   svg {
@@ -195,7 +209,7 @@
     height: 14px;
     fill: none;
     stroke: currentColor;
-    stroke-width: 1.8;
+    stroke-width: 2;
     stroke-linecap: round;
     stroke-linejoin: round;
     transition: transform var(--dur-base) var(--ease-spring);
@@ -203,8 +217,8 @@
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  .card__chip {
-    -webkit-backdrop-filter: none;
+  .card__chip,
+  .card__bar {
     backdrop-filter: none;
     background: var(--media-ink);
   }
@@ -212,7 +226,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .card:hover,
-  .card:hover img {
+  .card:hover .card__img {
     transform: none;
   }
 }

@@ -28,11 +28,11 @@ describe('Home page', () => {
 
   afterEach(() => backend.verify());
 
-  it('loads the three newest items as featured rentals', async () => {
+  it('loads the six newest items as featured rentals', async () => {
     const element = await open();
     const request = backend.expectOne((req) => req.url === `${TEST_API}/equipment`);
     expect(request.request.params.get('sort')).toBe('newest');
-    expect(request.request.params.get('pageSize')).toBe('3');
+    expect(request.request.params.get('pageSize')).toBe('6');
     request.flush(page([listItem(), listItem({ equipmentId: 2, name: 'Marquee tent' }), listItem({ equipmentId: 3, name: 'Box truss' })]));
     await harness.fixture.whenStable();
 

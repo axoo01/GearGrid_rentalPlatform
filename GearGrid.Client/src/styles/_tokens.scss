@@ -9,6 +9,7 @@
   --bg-base: #0b0c10;
   --bg-ambient-1: rgba(240, 163, 58, 0.16);
   --bg-ambient-2: rgba(94, 114, 235, 0.14);
+  --bg-ambient-3: rgba(45, 190, 170, 0.08);
   --bg-gradient:
     radial-gradient(60% 50% at 15% 0%, var(--bg-ambient-1), transparent 70%),
     radial-gradient(50% 45% at 90% 20%, var(--bg-ambient-2), transparent 70%),
@@ -20,11 +21,18 @@
   --glass-bg-thick: rgba(22, 24, 30, 0.72);
   --glass-bg-hover: rgba(255, 255, 255, 0.1);
   --glass-blur-sm: blur(12px) saturate(140%);
-  --glass-blur: blur(24px) saturate(160%);
-  --glass-blur-lg: blur(40px) saturate(180%);
+  --glass-blur: blur(28px) saturate(180%);
+  --glass-blur-lg: blur(40px) saturate(200%);
   --glass-border: rgba(255, 255, 255, 0.1);
   --glass-highlight: rgba(255, 255, 255, 0.18);
-  --glass-inner-glow: inset 0 1px 0 0 var(--glass-highlight), inset 1px 0 0 0 rgba(255, 255, 255, 0.06);
+  /* Liquid edge: bright specular top/left, a faint reflection along the bottom, a soft inner glow */
+  --glass-inner-glow:
+    inset 0 1px 0 0 var(--glass-highlight), inset 1px 0 0 0 rgba(255, 255, 255, 0.08),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.04), inset 0 0 24px 0 rgba(255, 255, 255, 0.03);
+  /* Sheen laid over glass fills: light from above, fading by the middle */
+  --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0) 55%);
+  --glass-bg-nav: rgba(20, 22, 28, 0.5);
+  --btn-gloss: linear-gradient(180deg, rgba(255, 255, 255, 0.38) 0%, rgba(255, 255, 255, 0) 60%);
   --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 40px -8px rgba(0, 0, 0, 0.55);
   --glass-shadow-lg: 0 24px 80px -12px rgba(0, 0, 0, 0.7);
   --scrim: rgba(5, 6, 8, 0.55);
@@ -92,6 +100,7 @@
   --media-chip-bg: rgba(12, 14, 18, 0.5);
   --media-chip-border: rgba(255, 255, 255, 0.18);
   --media-fallback: #1a1d24;
+  --media-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0) 60%);
 
   /* Typography */
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
@@ -126,6 +135,7 @@
   --radius-pill: 999px;
   --container-max: 1152px;
   --gutter: var(--space-4);
+  --nav-height: 76px; /* floating navbar incl. its top gap; content that sits under it offsets by this */
 
   /* Motion */
   --ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
@@ -146,6 +156,7 @@
   --bg-base: #f3f4f7;
   --bg-ambient-1: rgba(245, 168, 60, 0.22);
   --bg-ambient-2: rgba(110, 130, 255, 0.18);
+  --bg-ambient-3: rgba(40, 180, 160, 0.12);
 
   --glass-bg-thin: rgba(255, 255, 255, 0.45);
   --glass-bg: rgba(255, 255, 255, 0.62);
@@ -153,7 +164,11 @@
   --glass-bg-hover: rgba(255, 255, 255, 0.78);
   --glass-border: rgba(15, 20, 30, 0.08);
   --glass-highlight: rgba(255, 255, 255, 0.95);
-  --glass-inner-glow: inset 0 1px 0 0 var(--glass-highlight), inset 1px 0 0 0 rgba(255, 255, 255, 0.6);
+  --glass-inner-glow:
+    inset 0 1px 0 0 var(--glass-highlight), inset 1px 0 0 0 rgba(255, 255, 255, 0.7),
+    inset 0 -1px 0 0 rgba(15, 20, 30, 0.04), inset 0 0 24px 0 rgba(255, 255, 255, 0.35);
+  --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 55%);
+  --glass-bg-nav: rgba(255, 255, 255, 0.58);
   --glass-shadow: 0 1px 2px rgba(15, 20, 30, 0.06), 0 12px 36px -10px rgba(15, 20, 30, 0.18);
   --glass-shadow-lg: 0 24px 70px -16px rgba(15, 20, 30, 0.28);
   --scrim: rgba(240, 242, 246, 0.55);

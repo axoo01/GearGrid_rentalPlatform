@@ -1,8 +1,9 @@
-<section class="hero container" aria-labelledby="hero-title">
+<section class="hero" aria-labelledby="hero-title">
   <div class="hero__frame">
     <img class="hero__bg" src="/images/hero.jpg" alt="" fetchpriority="high" decoding="async" />
 
-    <div class="hero__content">
+    <div class="hero__content container">
+      <div class="hero__copy">
       <p class="hero__eyebrow"><span class="hero__eyebrow-dot" aria-hidden="true"></span>Verified local providers</p>
 
       <h1 id="hero-title" class="hero__title">
@@ -29,6 +30,7 @@
           <a class="hero__chip" routerLink="/browse" [queryParams]="{ q: item.q }">{{ item.label }}</a>
         }
       </nav>
+      </div>
     </div>
   </div>
 </section>

@@ -1,7 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { catchError, map, of, startWith } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { EquipmentListItem } from '../../core/equipment/equipment.models';
@@ -9,27 +8,55 @@ import { EquipmentService } from '../../core/equipment/equipment.service';
 import { EquipmentCard } from '../../shared/equipment-card/equipment-card';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { Receipt } from '../../shared/receipt/receipt';
+import { HomeHero } from './hero/home-hero';
+
+/** Featured rentals on the home page: the first listing whose name matches each keyword, in this order. */
+export const FEATURED_PICKS = ['tent', 'generator', 'projector'] as const;
+
+/** How many listings to look through (the API maximum page size). */
+export const FEATURED_POOL_SIZE = 50;
+
+/**
+ * Picks one listing per keyword (case-insensitive name match, newest first). Slots with no match are
+ * filled with the newest remaining listings, so the row stays full while the catalog changes.
+ */
+export function pickFeatured(items: EquipmentListItem[], picks: readonly string[] = FEATURED_PICKS): EquipmentListItem[] {
+  const chosen: EquipmentListItem[] = [];
+  for (const keyword of picks) {
+    const match = items.find((item) => !chosen.includes(item) && item.name.toLowerCase().includes(keyword));
+    if (match) {
+      chosen.push(match);
+    }
+  }
+  for (const item of items) {
+    if (chosen.length >= picks.length) {
+      break;
+    }
+    if (!chosen.includes(item)) {
+      chosen.push(item);
+    }
+  }
+  return chosen;
+}
 
 type Featured = { status: 'loading' } | { status: 'ready'; items: EquipmentListItem[] } | { status: 'error' };
 
 @Component({
   selector: 'app-home',
-  imports: [ReactiveFormsModule, RouterLink, EquipmentCard, MoneyPipe, Receipt],
+  imports: [RouterLink, EquipmentCard, MoneyPipe, Receipt, HomeHero],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })
 export class Home {
-  private readonly router = inject(Router);
   protected readonly auth = inject(AuthService);
 
-  protected readonly search = inject(NonNullableFormBuilder).control('');
   protected readonly skeletons = [0, 1, 2];
 
   protected readonly featured = toSignal(
     inject(EquipmentService)
-      .search({ sort: 'newest', pageSize: 3 })
+      .search({ sort: 'newest', pageSize: FEATURED_POOL_SIZE })
       .pipe(
-        map((page): Featured => ({ status: 'ready', items: page.items })),
+        map((page): Featured => ({ status: 'ready', items: pickFeatured(page.items) })),
         catchError(() => of<Featured>({ status: 'error' })),
         startWith<Featured>({ status: 'loading' }),
       ),
@@ -43,11 +70,6 @@ export class Home {
       : { label: 'List your equipment', link: '/register', params: { role: 'Provider' } },
   );
 
-  /** Illustrative receipt in the hero (not live data). */
+  /** Illustrative receipt in "How GearGrid works" (not live data). */
   protected readonly exampleQuote = { daily: 50_000, days: 2, units: 1, deposit: 100_000 };
-
-  protected submitSearch(): void {
-    const q = this.search.value.trim();
-    void this.router.navigate(['/browse'], { queryParams: q ? { q } : {} });
-  }
 }

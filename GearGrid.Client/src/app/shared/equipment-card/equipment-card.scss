@@ -2,98 +2,231 @@
   display: block;
 }
 
+/* The photo is the card: no frame, just rounded corners, a hairline edge and soft depth. */
 .card {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  padding: var(--space-3);
-  color: inherit;
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 20 / 21;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--media-fallback);
+  box-shadow:
+    inset 0 0 0 1px var(--media-chip-border),
+    var(--glass-shadow);
+  color: var(--media-text);
   text-decoration: none;
+  isolation: isolate;
   transition:
     transform var(--dur-base) var(--ease-spring),
-    background var(--dur-fast) var(--ease-out);
+    box-shadow var(--dur-base) var(--ease-out);
 
-  &:hover {
-    background: var(--glass-bg-hover);
-    transform: translateY(-2px);
+  /* Soft scrim under the glass bar so its edge never sits on a bright patch of photo */
+  &::after {
+    position: absolute;
+    inset: 55% 0 0;
+    z-index: 0;
+    background: linear-gradient(to top, var(--media-ink-soft) 0%, transparent 100%);
+    content: '';
+    pointer-events: none;
   }
 
-  &:hover .card__cta {
+  &:hover {
+    box-shadow:
+      inset 0 0 0 1px var(--media-chip-border),
+      var(--glass-shadow-lg);
+    transform: translateY(-3px);
+  }
+
+  &:hover .card__img {
+    transform: scale(1.05);
+  }
+
+  &:hover .card__bar {
+    background: var(--media-sheen), var(--media-ink-soft);
+  }
+
+  &:hover .card__go {
     background: var(--accent-primary);
     color: var(--text-on-accent);
+
+    svg {
+      transform: translateX(1px);
+    }
+  }
+
+  &:focus-visible {
+    box-shadow:
+      inset 0 0 0 1px var(--media-chip-border),
+      var(--focus-ring);
+  }
+
+  &--empty {
+    background:
+      radial-gradient(70% 55% at 50% 38%, var(--accent-soft), transparent 70%),
+      var(--media-fallback);
   }
 }
 
-.card__media {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 16 / 10;
-  overflow: hidden;
-  border-radius: calc(var(--radius-lg) - var(--space-3));
-  background: var(--glass-bg-thin);
-
-  img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
+.card__img {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--dur-slow) var(--ease-out);
 }
 
 .card__icon {
-  width: 44px;
-  height: 44px;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 22%;
+  color: var(--media-text-secondary);
 }
 
-.card__body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  padding: var(--space-4) var(--space-2) var(--space-2);
-}
-
-.card__category,
-.card__meta {
-  color: var(--text-tertiary);
-  font-size: var(--fs-sm);
-}
-
-.card__title {
-  margin: var(--space-1) 0;
-  font-size: var(--fs-md);
-}
-
-.card__stock {
-  margin-top: var(--space-2);
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
+/* Glass chips on the photo */
+.card__chip {
+  position: absolute;
+  top: var(--space-3);
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(50% - var(--space-4));
+  padding: 3px var(--space-2);
+  overflow: hidden;
+  border: 1px solid var(--media-chip-border);
+  border-radius: var(--radius-pill);
+  background: var(--media-chip-bg);
+  backdrop-filter: var(--glass-blur-sm);
+  box-shadow: inset 0 1px 0 0 var(--media-chip-border);
   font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 
-  &--out {
-    color: var(--status-expired);
+  &--category {
+    left: var(--space-3);
+  }
+
+  &--stock {
+    right: var(--space-3);
   }
 }
 
-.card__footer {
+.card__dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--status-approved);
+  box-shadow: 0 0 0 2px var(--status-approved-bg);
+
+  .card__chip--out & {
+    background: var(--status-expired);
+    box-shadow: 0 0 0 2px var(--status-expired-bg);
+  }
+}
+
+/* Frosted glass bar floating inside the bottom edge (inner radius = card radius − inset) */
+.card__bar {
+  position: absolute;
+  inset: auto var(--space-2) var(--space-2);
+  z-index: 1;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin-top: auto;
-  padding-top: var(--space-4);
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border: 1px solid var(--media-chip-border);
+  border-radius: calc(var(--radius-lg) - var(--space-2));
+  background: var(--media-sheen), var(--media-chip-bg);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    inset 0 1px 0 0 var(--media-chip-border),
+    0 8px 24px -10px var(--media-ink);
 }
 
-.card__price span {
-  color: var(--text-tertiary);
-  font-size: var(--fs-sm);
+.card__text {
+  flex: 1;
+  min-width: 0;
 }
 
-.card__cta {
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-pill);
-  font-size: var(--fs-sm);
+.card__title {
+  overflow: hidden;
+  font-size: var(--fs-md);
   font-weight: var(--fw-semibold);
+  line-height: 1.25;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.card__meta {
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--media-text-secondary);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.card__aside {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.card__price {
+  display: grid;
+  line-height: 1.15;
+  text-align: right;
+
+  strong {
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-bold);
+  }
+
+  span {
+    color: var(--media-text-secondary);
+    font-size: var(--fs-xs);
+  }
+}
+
+.card__go {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--media-chip-border);
+  border-radius: 50%;
   transition:
     background var(--dur-fast) var(--ease-out),
     color var(--dur-fast) var(--ease-out);
+
+  svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform var(--dur-base) var(--ease-spring);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .card__chip,
+  .card__bar {
+    backdrop-filter: none;
+    background: var(--media-ink);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card:hover,
+  .card:hover .card__img {
+    transform: none;
+  }
 }

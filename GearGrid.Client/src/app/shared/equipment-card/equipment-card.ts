@@ -6,36 +6,41 @@ import { CategoryIcon } from '../category-icon/category-icon';
 import { MoneyPipe } from '../pipes/money.pipe';
 
 /**
- * Renter-facing equipment card: one rounded image area (photo or category icon), category, name,
- * provider · city, availability and daily rate. Asset/serial codes are provider-only and never shown.
+ * Renter-facing equipment card. Frameless: the photo is the card. Category and availability sit on it as
+ * glass chips, and a frosted glass bar floats inside its bottom edge with the name, provider · city, daily
+ * rate and an arrow. Without a photo, the category icon fills the frame. Asset/serial codes are
+ * provider-only and never shown.
  */
 @Component({
   selector: 'app-equipment-card',
   imports: [RouterLink, CategoryIcon, MoneyPipe],
   template: `
     @let equipment = item();
-    <a class="card glass" [routerLink]="['/equipment', equipment.equipmentId]">
-      <div class="card__media">
-        @if (imageSrc() && !imageFailed()) {
-          <img [src]="imageSrc()" [alt]="equipment.name" loading="lazy" (error)="imageFailed.set(true)" />
-        } @else {
-          <app-category-icon class="card__icon" [category]="equipment.categoryName" />
-        }
-      </div>
-      <div class="card__body">
-        <p class="card__category">{{ equipment.categoryName }}</p>
-        <h3 class="card__title">{{ equipment.name }}</h3>
-        <p class="card__meta">{{ equipment.companyName }} · {{ equipment.city }}</p>
-        @if (showAvailability()) {
-          <p class="card__stock" [class.card__stock--out]="equipment.availableQuantity === 0">
-            {{ equipment.availableQuantity === 0 ? 'Fully booked today' : equipment.availableQuantity + ' of ' + equipment.totalQuantity + ' available' }}
-          </p>
-        }
-        <div class="card__footer">
+    <a class="card" [class.card--empty]="!showPhoto()" [routerLink]="['/equipment', equipment.equipmentId]">
+      @if (showPhoto()) {
+        <img class="card__img" [src]="imageSrc()" [alt]="equipment.name" loading="lazy" (error)="imageFailed.set(true)" />
+      } @else {
+        <app-category-icon class="card__icon" [category]="equipment.categoryName" />
+      }
+      <span class="card__chip card__chip--category">{{ equipment.categoryName }}</span>
+      @if (showAvailability()) {
+        <span class="card__chip card__chip--stock" [class.card__chip--out]="equipment.availableQuantity === 0">
+          <span class="card__dot" aria-hidden="true"></span>
+          {{ equipment.availableQuantity === 0 ? 'Fully booked today' : equipment.availableQuantity + ' of ' + equipment.totalQuantity + ' available' }}
+        </span>
+      }
+      <div class="card__bar">
+        <div class="card__text">
+          <h3 class="card__title">{{ equipment.name }}</h3>
+          <p class="card__meta">{{ equipment.companyName }} · {{ equipment.city }}</p>
+        </div>
+        <div class="card__aside">
           <p class="card__price">
             <strong>{{ equipment.dailyRate | money }}</strong> <span>/ day</span>
           </p>
-          <span class="card__cta">View &amp; book</span>
+          <span class="card__go" aria-hidden="true">
+            <svg viewBox="0 0 16 16"><path d="M6 3.5 10.5 8 6 12.5" /></svg>
+          </span>
         </div>
       </div>
     </a>
@@ -50,4 +55,5 @@ export class EquipmentCard {
 
   protected readonly imageFailed = signal(false);
   protected readonly imageSrc = computed(() => this.equipment.imageSrc(this.item().imageUrl));
+  protected readonly showPhoto = computed(() => !!this.imageSrc() && !this.imageFailed());
 }

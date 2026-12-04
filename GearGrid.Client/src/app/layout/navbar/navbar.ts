@@ -39,12 +39,16 @@ export const LINKS_BY_ROLE: Record<UserRole, NavLink[]> = {
   styleUrl: './navbar.scss',
   host: {
     '(document:keydown.escape)': 'closeMenu()',
+    '(window:scroll)': 'onScroll()',
+    '[class.scrolled]': 'scrolled()',
   },
 })
 export class Navbar {
   protected readonly theme = inject(ThemeService);
   protected readonly auth = inject(AuthService);
   protected readonly menuOpen = signal(false);
+  /** True once the page has scrolled, so the bar can fade out content passing beneath it. */
+  protected readonly scrolled = signal(false);
 
   protected readonly links = computed(() => {
     const role = this.auth.userRole();
@@ -60,6 +64,10 @@ export class Navbar {
         takeUntilDestroyed(),
       )
       .subscribe(() => this.closeMenu());
+  }
+
+  protected onScroll(): void {
+    this.scrolled.set(window.scrollY > 8);
   }
 
   protected toggleMenu(): void {

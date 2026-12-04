@@ -4,6 +4,25 @@
   z-index: var(--z-nav);
   display: block;
   padding-top: var(--space-3);
+
+  /* Once scrolled, content passes under the floating bar: fade it out in the gap above and around the
+     bar so cards and filters never show through. Hidden at the top, so a hero photo can run under it. */
+  &::before {
+    position: absolute;
+    inset: 0 0 calc(-1 * var(--space-2));
+    z-index: -1;
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--bg-base) 70%, transparent) 0%, transparent 100%);
+    backdrop-filter: blur(6px);
+    mask-image: linear-gradient(to bottom, black 40%, transparent);
+    content: '';
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dur-base) var(--ease-out);
+  }
+
+  &.scrolled::before {
+    opacity: 1;
+  }
 }
 
 .nav {
@@ -13,7 +32,7 @@
   gap: var(--space-3);
   min-height: 60px;
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-  background: var(--glass-bg-thick);
+  background: var(--glass-sheen), var(--glass-bg-nav);
   -webkit-backdrop-filter: var(--glass-blur-lg);
   backdrop-filter: var(--glass-blur-lg);
 }

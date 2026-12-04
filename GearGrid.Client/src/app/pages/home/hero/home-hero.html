@@ -1,0 +1,36 @@
+<section class="hero" aria-labelledby="hero-title">
+  <div class="hero__frame">
+    <img class="hero__bg" src="/images/hero.jpg" alt="" fetchpriority="high" decoding="async" />
+
+    <div class="hero__content container">
+      <div class="hero__copy">
+      <p class="media-chip hero__eyebrow"><span class="hero__eyebrow-dot" aria-hidden="true"></span>Verified local providers</p>
+
+      <h1 id="hero-title" class="hero__title">
+        <span class="visually-hidden">Rent sound systems, event tents, stage platforms, generators and projectors for your next event.</span>
+        <span class="hero__line" aria-hidden="true">Rent</span>
+        <app-typewriter class="hero__line hero__typed" [words]="words" />
+        <span class="hero__line" aria-hidden="true">for your next event.</span>
+      </h1>
+
+      <p class="hero__lede">
+        Pick your dates, read the provider's terms, and send a booking request in a few minutes.
+      </p>
+
+      <form class="hero__search" role="search" (submit)="$event.preventDefault(); submitSearch()">
+        <label class="visually-hidden" for="hero-q">Search equipment</label>
+        <svg class="hero__search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg>
+        <input class="hero__search-input" id="hero-q" type="search" [formControl]="search" placeholder="Speakers, tent, generator…" autocomplete="off" />
+        <button class="btn btn--primary" type="submit">Find equipment</button>
+      </form>
+
+      <nav class="hero__popular" aria-label="Popular searches">
+        <span>Popular:</span>
+        @for (item of popularSearches; track item.q) {
+          <a class="media-chip media-chip--link" routerLink="/browse" [queryParams]="{ q: item.q }">{{ item.label }}</a>
+        }
+      </nav>
+      </div>
+    </div>
+  </div>
+</section>

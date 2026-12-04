@@ -9,6 +9,21 @@
   }
 }
 
+/* Liquid glass filter controls: pill-shaped, translucent, lit from the top */
+.filters .input {
+  border-radius: var(--radius-pill);
+  background: var(--glass-sheen), var(--input-bg);
+  box-shadow: var(--glass-inner-glow);
+
+  &:focus {
+    box-shadow: var(--focus-ring);
+  }
+}
+
+.filters select.input {
+  padding-right: var(--space-6);
+}
+
 .filters__search {
   grid-column: 1 / -1;
 
@@ -41,7 +56,7 @@
 }
 
 .skeleton--card {
-  height: 360px;
+  aspect-ratio: 20 / 21;
 }
 
 .results-pagination {

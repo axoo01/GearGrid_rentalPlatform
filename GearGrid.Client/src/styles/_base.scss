@@ -28,6 +28,30 @@ body {
     color var(--dur-base) var(--ease-out);
 }
 
+/* Ambient light behind the glass: large soft colour fields drifting slowly, so translucent surfaces
+   always have something to refract. Sits above the body background, below all content. */
+body::before {
+  position: fixed;
+  inset: -15%;
+  z-index: -1;
+  background:
+    radial-gradient(32% 30% at 18% 12%, var(--bg-ambient-1), transparent 70%),
+    radial-gradient(30% 28% at 85% 25%, var(--bg-ambient-2), transparent 70%),
+    radial-gradient(34% 32% at 60% 85%, var(--bg-ambient-3), transparent 70%);
+  content: '';
+  pointer-events: none;
+  animation: ambient-drift 38s ease-in-out infinite alternate;
+}
+
+@keyframes ambient-drift {
+  from {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  to {
+    transform: translate3d(-4%, 3%, 0) rotate(8deg);
+  }
+}
+
 h1,
 h2,
 h3,
@@ -90,9 +114,9 @@ kbd,
   padding-inline: var(--gutter);
 }
 
-/* Glass surface: translucent fill, blur, specular top/left edge, soft depth */
+/* Liquid glass surface: translucent fill under a top-lit sheen, blur + saturation, specular edges, soft depth */
 .glass {
-  background: var(--glass-bg);
+  background: var(--glass-sheen), var(--glass-bg);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
   border: 1px solid var(--glass-border);
@@ -110,7 +134,9 @@ kbd,
   padding: 0 var(--space-4);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-pill);
-  background: var(--glass-bg);
+  background: var(--glass-sheen), var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-blur-sm);
+  backdrop-filter: var(--glass-blur-sm);
   box-shadow: var(--glass-inner-glow);
   color: var(--text-primary);
   font-size: var(--fs-sm);
@@ -122,7 +148,7 @@ kbd,
     transform var(--dur-base) var(--ease-spring);
 
   &:hover {
-    background: var(--glass-bg-hover);
+    background: var(--glass-sheen), var(--glass-bg-hover);
   }
 
   &:active {
@@ -131,11 +157,14 @@ kbd,
 
   &--primary {
     border-color: transparent;
-    background: var(--accent-primary);
+    background: var(--btn-gloss), var(--accent-primary);
+    box-shadow:
+      inset 0 1px 0 0 var(--glass-highlight),
+      0 6px 18px -6px var(--accent-primary);
     color: var(--text-on-accent);
 
     &:hover {
-      background: var(--accent-primary-hover);
+      background: var(--btn-gloss), var(--accent-primary-hover);
     }
 
     &:active {
@@ -147,6 +176,8 @@ kbd,
     border-color: transparent;
     background: transparent;
     box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 
   &--icon {
@@ -157,6 +188,11 @@ kbd,
 
 /* Accessibility preferences */
 @media (prefers-reduced-transparency: reduce) {
+  .btn {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
   .glass {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
@@ -172,6 +208,10 @@ kbd,
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+
+  body::before {
+    animation: none !important;
+  }
 }
 
 /* Print (e.g. "Print agreement"): content only. Light token values apply via _tokens.scss. */
@@ -184,6 +224,10 @@ kbd,
 
   body {
     background: none;
+  }
+
+  body::before {
+    display: none;
   }
 
   .glass {

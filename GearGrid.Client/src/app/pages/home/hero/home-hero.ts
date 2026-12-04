@@ -23,8 +23,10 @@ export class HomeHero {
 
   protected readonly popularSearches = [
     { label: 'Tents', q: 'tent' },
+    { label: 'PA systems', q: 'PA system' },
     { label: 'Generators', q: 'generator' },
     { label: 'Projectors', q: 'projector' },
+    { label: 'Stages', q: 'stage' },
   ] as const;
 
   protected submitSearch(): void {

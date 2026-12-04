@@ -6,7 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { UserRole } from '../../core/auth/auth.models';
 import { TEST_API, seedSession } from '../../testing/auth-testing';
 import { listItem, page } from '../../testing/equipment-testing';
-import { Home } from './home';
+import { Home, pickFeatured } from './home';
 
 describe('Home page', () => {
   let harness: RouterTestingHarness;
@@ -28,15 +28,24 @@ describe('Home page', () => {
 
   afterEach(() => backend.verify());
 
-  it('loads the six newest items as featured rentals', async () => {
+  it('features the tent, generator and projector, in that order', async () => {
     const element = await open();
     const request = backend.expectOne((req) => req.url === `${TEST_API}/equipment`);
     expect(request.request.params.get('sort')).toBe('newest');
-    expect(request.request.params.get('pageSize')).toBe('6');
-    request.flush(page([listItem(), listItem({ equipmentId: 2, name: 'Marquee tent' }), listItem({ equipmentId: 3, name: 'Box truss' })]));
+    expect(request.request.params.get('pageSize')).toBe('50');
+    request.flush(
+      page([
+        listItem({ equipmentId: 1, name: 'JBL Speaker with Mic M' }),
+        listItem({ equipmentId: 2, name: 'HD Projector & Screen M' }),
+        listItem({ equipmentId: 3, name: '3kVA Portable Generator M' }),
+        listItem({ equipmentId: 4, name: '4×4m Event Tent M' }),
+        listItem({ equipmentId: 5, name: 'Modular Stage Platform M' }),
+      ]),
+    );
     await harness.fixture.whenStable();
 
-    expect(element.querySelectorAll('app-equipment-card').length).toBe(3);
+    const titles = [...element.querySelectorAll('app-equipment-card .card__title')].map((title) => title.textContent!.trim());
+    expect(titles).toEqual(['4×4m Event Tent M', '3kVA Portable Generator M', 'HD Projector & Screen M']);
   });
 
   it('sends the hero search to /browse?q=', async () => {
@@ -64,5 +73,11 @@ describe('Home page', () => {
     backend.expectOne((req) => req.url === `${TEST_API}/equipment`).flush(page([]));
     await harness.fixture.whenStable();
     expect(element.querySelector('.provider-cta__button')!.getAttribute('href')).toBe('/provider');
+  });
+
+  it('fills missing picks with the newest other listings', () => {
+    const items = [listItem({ equipmentId: 1, name: 'Speaker' }), listItem({ equipmentId: 2, name: 'Big tent' }), listItem({ equipmentId: 3, name: 'Truss' })];
+    expect(pickFeatured(items).map((item) => item.equipmentId)).toEqual([2, 1, 3]);
+    expect(pickFeatured([])).toEqual([]);
   });
 });

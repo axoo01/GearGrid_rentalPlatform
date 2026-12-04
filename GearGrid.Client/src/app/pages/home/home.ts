@@ -10,8 +10,34 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { Receipt } from '../../shared/receipt/receipt';
 import { HomeHero } from './hero/home-hero';
 
-/** Two full rows of three on desktop. */
-export const FEATURED_COUNT = 6;
+/** Featured rentals on the home page: the first listing whose name matches each keyword, in this order. */
+export const FEATURED_PICKS = ['tent', 'generator', 'projector'] as const;
+
+/** How many listings to look through (the API maximum page size). */
+export const FEATURED_POOL_SIZE = 50;
+
+/**
+ * Picks one listing per keyword (case-insensitive name match, newest first). Slots with no match are
+ * filled with the newest remaining listings, so the row stays full while the catalog changes.
+ */
+export function pickFeatured(items: EquipmentListItem[], picks: readonly string[] = FEATURED_PICKS): EquipmentListItem[] {
+  const chosen: EquipmentListItem[] = [];
+  for (const keyword of picks) {
+    const match = items.find((item) => !chosen.includes(item) && item.name.toLowerCase().includes(keyword));
+    if (match) {
+      chosen.push(match);
+    }
+  }
+  for (const item of items) {
+    if (chosen.length >= picks.length) {
+      break;
+    }
+    if (!chosen.includes(item)) {
+      chosen.push(item);
+    }
+  }
+  return chosen;
+}
 
 type Featured = { status: 'loading' } | { status: 'ready'; items: EquipmentListItem[] } | { status: 'error' };
 
@@ -24,13 +50,13 @@ type Featured = { status: 'loading' } | { status: 'ready'; items: EquipmentListI
 export class Home {
   protected readonly auth = inject(AuthService);
 
-  protected readonly skeletons = [0, 1, 2, 3, 4, 5];
+  protected readonly skeletons = [0, 1, 2];
 
   protected readonly featured = toSignal(
     inject(EquipmentService)
-      .search({ sort: 'newest', pageSize: FEATURED_COUNT })
+      .search({ sort: 'newest', pageSize: FEATURED_POOL_SIZE })
       .pipe(
-        map((page): Featured => ({ status: 'ready', items: page.items })),
+        map((page): Featured => ({ status: 'ready', items: pickFeatured(page.items) })),
         catchError(() => of<Featured>({ status: 'error' })),
         startWith<Featured>({ status: 'loading' }),
       ),

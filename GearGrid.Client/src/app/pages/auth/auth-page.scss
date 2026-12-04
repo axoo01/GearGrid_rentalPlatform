@@ -1,0 +1,117 @@
+:host {
+  display: block;
+}
+
+/* Compact liquid glass modal over the home page */
+.auth-modal {
+  width: min(calc(100vw - 2 * var(--gutter)), 400px);
+  max-height: calc(100dvh - 2 * var(--space-4));
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-xl);
+  background: var(--glass-sheen), var(--glass-bg-thick);
+  backdrop-filter: var(--glass-blur-lg);
+  box-shadow: var(--glass-inner-glow), var(--glass-shadow-lg);
+  color: var(--text-primary);
+
+  &[open] {
+    animation: modal-in var(--dur-slow) var(--ease-spring);
+  }
+
+  /* Theme-tinted overlay: dark in dark mode, light in light mode (--scrim), with a soft blur */
+  &::backdrop {
+    background: var(--scrim);
+    backdrop-filter: blur(10px) saturate(120%);
+  }
+
+  &__body {
+    padding: var(--space-4) var(--space-5) var(--space-5);
+  }
+
+  &__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-bottom: var(--space-5);
+  }
+
+  &__close {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--glass-border);
+    border-radius: 50%;
+    background: var(--glass-bg-thin);
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition:
+      background var(--dur-fast) var(--ease-out),
+      color var(--dur-fast) var(--ease-out);
+
+    &:hover {
+      background: var(--glass-bg-hover);
+      color: var(--text-primary);
+    }
+
+    svg {
+      width: 16px;
+      height: 16px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+    }
+  }
+}
+
+.auth-tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg-thin);
+
+  &__tab {
+    padding: 6px var(--space-4);
+    border-radius: var(--radius-pill);
+    color: var(--text-secondary);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-semibold);
+    text-decoration: none;
+    transition:
+      background var(--dur-fast) var(--ease-out),
+      color var(--dur-fast) var(--ease-out);
+
+    &:hover {
+      color: var(--text-primary);
+    }
+
+    &--active {
+      background: var(--glass-sheen), var(--glass-bg-hover);
+      box-shadow: var(--glass-inner-glow);
+      color: var(--text-primary);
+    }
+  }
+}
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .auth-modal {
+    backdrop-filter: none;
+  }
+
+  .auth-modal::backdrop {
+    backdrop-filter: none;
+  }
+}

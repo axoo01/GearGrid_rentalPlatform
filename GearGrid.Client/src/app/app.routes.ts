@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { guestGuard, roleGuard } from './core/auth/auth.guards';
+import { authMatcher, authTitle } from './pages/auth/auth-routing';
 
 export const routes: Routes = [
   {
@@ -8,16 +9,11 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/home/home').then((m) => m.Home),
   },
   {
-    path: 'login',
-    title: 'Log in · GearGrid',
+    // /login and /register: the auth modal over the home page (one route, so switching tabs keeps the page).
+    matcher: authMatcher,
+    title: authTitle,
     canActivate: [guestGuard],
-    loadComponent: () => import('./pages/auth/login/login').then((m) => m.Login),
-  },
-  {
-    path: 'register',
-    title: 'Create account · GearGrid',
-    canActivate: [guestGuard],
-    loadComponent: () => import('./pages/auth/register/register').then((m) => m.Register),
+    loadComponent: () => import('./pages/auth/auth-page').then((m) => m.AuthPage),
   },
 
   {

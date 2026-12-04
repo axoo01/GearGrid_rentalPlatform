@@ -41,7 +41,6 @@ describe('Register page', () => {
     type('reg-email', 'aline@geargrid.test');
     type('reg-phone', '0788 123 456');
     type('reg-password', 'secret12');
-    type('reg-confirm', 'secret12');
   }
 
   async function submit(): Promise<void> {
@@ -64,13 +63,25 @@ describe('Register page', () => {
     expect(element.querySelector<HTMLInputElement>('input[value=Provider]')!.checked).toBe(true);
   });
 
-  it('blocks submission when the passwords do not match', async () => {
+  it('keeps the form short: four fields, no confirm password, and a Show toggle', async () => {
+    await render();
+    const fields = [...element.querySelectorAll<HTMLInputElement>('.ff__input')].map((input) => input.id);
+    expect(fields).toEqual(['reg-name', 'reg-email', 'reg-phone', 'reg-password']);
+
+    const password = element.querySelector<HTMLInputElement>('#reg-password')!;
+    expect(password.type).toBe('password');
+    element.querySelector<HTMLButtonElement>('.ff__action')!.click();
+    await fixture.whenStable();
+    expect(password.type).toBe('text');
+  });
+
+  it('rejects a password shorter than 6 characters without calling the API', async () => {
     await render();
     fillValid();
-    type('reg-confirm', 'different');
+    type('reg-password', 'abc');
     await submit();
 
-    expect(element.textContent).toContain('Passwords do not match.');
+    expect(element.querySelector('#reg-password-error')?.textContent).toBeTruthy();
     backend.expectNone(`${TEST_API}/auth/register`);
   });
 

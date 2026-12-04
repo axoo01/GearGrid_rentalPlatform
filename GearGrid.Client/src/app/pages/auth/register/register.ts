@@ -1,44 +1,21 @@
 import { Component, OnInit, inject, input, signal } from '@angular/core';
-import {
-  AbstractControl,
-  NonNullableFormBuilder,
-  ReactiveFormsModule,
-  ValidationErrors,
-  ValidatorFn,
-  Validators,
-} from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Router } from '@angular/router';
 import { RegistrableRole } from '../../../core/auth/auth.models';
 import { AuthService } from '../../../core/auth/auth.service';
 import { applyServerErrors, controlError } from '../../../core/forms/form-errors';
 import { PHONE_PATTERN } from '../../../core/forms/patterns';
 import { toApiError } from '../../../core/http/problem-details';
 
-/** Group validator: flags `confirmPassword` with `passwordMismatch` when it doesn't match `password`. */
-const passwordsMatch: ValidatorFn = (group: AbstractControl): ValidationErrors | null => {
-  const password = group.get('password');
-  const confirm = group.get('confirmPassword');
-  if (!password || !confirm) {
-    return null;
-  }
-
-  const otherErrors = { ...(confirm.errors ?? {}) };
-  delete otherErrors['passwordMismatch'];
-  const mismatch = !!confirm.value && confirm.value !== password.value;
-  const next = mismatch ? { ...otherErrors, passwordMismatch: true } : otherErrors;
-  confirm.setErrors(Object.keys(next).length ? next : null, { emitEvent: false });
-  return mismatch ? { passwordMismatch: true } : null;
-};
-
 interface RoleOption {
   value: RegistrableRole;
   title: string;
-  caption: string;
 }
 
+/** Compact sign-up form, shown inside the auth modal. */
 @Component({
   selector: 'app-register',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule],
   templateUrl: './register.html',
   styleUrl: '../auth-card.scss',
 })
@@ -46,27 +23,24 @@ export class Register implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
-  /** Bound from query parameters: `?returnUrl=` and an optional `?role=Provider` preselection. */
+  /** Passed down by the auth modal from `?returnUrl=` and an optional `?role=Provider` preselection. */
   readonly returnUrl = input<string>();
   readonly role = input<string>();
 
   /** Only Renter and Provider can self-register; Admin accounts are seeded. */
   protected readonly roleOptions: RoleOption[] = [
-    { value: 'Renter', title: 'Rent equipment', caption: 'Book gear for events' },
-    { value: 'Provider', title: 'List my equipment', caption: 'Rent out your gear' },
+    { value: 'Renter', title: 'Rent gear' },
+    { value: 'Provider', title: 'List my gear' },
   ];
 
-  protected readonly form = inject(NonNullableFormBuilder).group(
-    {
-      role: ['Renter' as RegistrableRole, [Validators.required]],
-      fullName: ['', [Validators.required, Validators.maxLength(100)]],
-      email: ['', [Validators.required, Validators.email, Validators.maxLength(150)]],
-      phoneNumber: ['', [Validators.required, Validators.maxLength(20), Validators.pattern(PHONE_PATTERN)]],
-      password: ['', [Validators.required, Validators.minLength(6), Validators.maxLength(100)]],
-      confirmPassword: ['', [Validators.required]],
-    },
-    { validators: passwordsMatch },
-  );
+  /** Mirrors RegisterRequest. No confirm-password field: the Show toggle lets people check what they typed. */
+  protected readonly form = inject(NonNullableFormBuilder).group({
+    role: ['Renter' as RegistrableRole, [Validators.required]],
+    fullName: ['', [Validators.required, Validators.maxLength(100)]],
+    email: ['', [Validators.required, Validators.email, Validators.maxLength(150)]],
+    phoneNumber: ['', [Validators.required, Validators.maxLength(20), Validators.pattern(PHONE_PATTERN)]],
+    password: ['', [Validators.required, Validators.minLength(6), Validators.maxLength(100)]],
+  });
 
   protected readonly submitting = signal(false);
   protected readonly formError = signal<string | null>(null);

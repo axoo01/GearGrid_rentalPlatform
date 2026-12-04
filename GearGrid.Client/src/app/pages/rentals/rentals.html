@@ -1,0 +1,134 @@
+@let summaryState = summary();
+@let listState = list();
+<section class="container page">
+  <header class="page-header">
+    <h1>My rentals</h1>
+    <a class="btn" routerLink="/browse">Browse equipment</a>
+  </header>
+
+  @if (notice(); as message) {
+    <p class="notice glass" role="status">
+      {{ message }}
+      <button type="button" class="chip__remove" (click)="notice.set(null)" aria-label="Dismiss">✕</button>
+    </p>
+  }
+
+  <div class="stats">
+    @if (summaryState.status === 'ready') {
+      @let totals = summaryState.data;
+      <div class="stat glass"><p>Awaiting provider</p><strong>{{ totals.awaitingProvider }}</strong></div>
+      <div class="stat glass"><p>Upcoming &amp; active</p><strong>{{ totals.upcomingAndActive }}</strong></div>
+      <div class="stat glass"><p>All bookings</p><strong>{{ totals.totalBookings }}</strong></div>
+      <div class="stat glass"><p>Confirmed spend</p><strong>{{ totals.confirmedSpend | money }}</strong></div>
+    } @else if (summaryState.status === 'loading') {
+      @for (tile of [1, 2, 3, 4]; track tile) {
+        <div class="skeleton stat-skeleton"></div>
+      }
+    } @else {
+      <p class="stats__error">Totals are unavailable right now.</p>
+    }
+  </div>
+
+  @if (summaryState.status === 'ready' && summaryState.data.nextUp; as next) {
+    <article class="next glass" aria-labelledby="next-title">
+      <div>
+        <p class="next__label">Next up <span class="ref">{{ next.orderReference }}</span></p>
+        <h2 id="next-title">{{ next.equipmentName }}</h2>
+        <p class="next__meta">
+          {{ formatDateRange(next.startDate, next.endDate, true) }} · {{ next.companyName }}, {{ next.companyPhysicalAddress }}
+        </p>
+      </div>
+      <a class="btn" [routerLink]="['/bookings', next.orderId]">View booking</a>
+    </article>
+  }
+
+  <section class="section bookings" aria-labelledby="bookings-title">
+    <div class="section__head">
+      <h2 id="bookings-title">Bookings</h2>
+      <div class="tabs" role="tablist" aria-label="Filter bookings">
+        @for (item of tabs; track item.value) {
+          <button type="button" role="tab" class="tabs__tab" [class.tabs__tab--active]="tab() === item.value"
+            [attr.aria-selected]="tab() === item.value" (click)="selectTab(item.value)">{{ item.label }}</button>
+        }
+      </div>
+    </div>
+
+    @if (listState.status === 'loading') {
+      <div class="skeleton list-skeleton" aria-busy="true" aria-label="Loading bookings"></div>
+    } @else if (listState.status === 'error') {
+      <div class="state glass" role="alert">
+        <h2>We couldn't load your bookings</h2>
+        <p>{{ listState.message }}</p>
+        <button type="button" class="btn btn--primary" (click)="retry()">Try again</button>
+      </div>
+    } @else if (listState.data.items.length === 0) {
+      <div class="state glass">
+        <h2>{{ tab() === 'all' ? 'No bookings yet' : tab() === 'open' ? 'No open bookings' : 'No past bookings' }}</h2>
+        <p>When you request equipment, your bookings show up here.</p>
+        <a class="btn btn--primary" routerLink="/browse">Find equipment</a>
+      </div>
+    } @else {
+      <div class="table-wrap glass">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Reference</th>
+              <th scope="col">Equipment</th>
+              <th scope="col">Dates</th>
+              <th scope="col">Amount</th>
+              <th scope="col">Status</th>
+              <th scope="col"><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (order of listState.data.items; track order.orderId) {
+              <tr>
+                <td data-label="Reference"><span class="ref">{{ order.orderReference }}</span></td>
+                <td data-label="Equipment">
+                  <span class="data-table__primary">{{ order.equipmentName }} × {{ order.quantity }}</span>
+                  <span class="data-table__secondary">{{ order.companyName }}</span>
+                </td>
+                <td data-label="Dates">
+                  <span class="data-table__primary">{{ formatDateRange(order.startDate, order.endDate) }}</span>
+                  <span class="data-table__secondary">{{ order.totalDays }} day(s)</span>
+                </td>
+                <td data-label="Amount">{{ order.totalAmount | money }}</td>
+                <td data-label="Status"><app-status-badge [status]="order.status" [expiresAt]="order.expiresAt" /></td>
+                <td class="data-table__actions">
+                  <a class="link" [routerLink]="['/bookings', order.orderId]">Details</a>
+                  @if (canCancel(order)) {
+                    <div class="row-menu">
+                      <button type="button" class="btn btn--ghost btn--icon row-menu__toggle" (click)="toggleMenu(order.orderId, $event)"
+                        [attr.aria-expanded]="openMenuId() === order.orderId" [attr.aria-label]="'More actions for ' + order.orderReference">⋯</button>
+                      @if (openMenuId() === order.orderId) {
+                        <div class="row-menu__panel glass" role="menu">
+                          <button type="button" role="menuitem" class="row-menu__item" (click)="askCancel(order)">Cancel booking</button>
+                        </div>
+                      }
+                    </div>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-pagination class="bookings__pagination" [page]="listState.data.page" [pageSize]="listState.data.pageSize"
+        [totalCount]="listState.data.totalCount" [totalPages]="listState.data.totalPages" (pageChange)="goToPage($event)" />
+    }
+  </section>
+</section>
+
+<app-confirm-dialog
+  [open]="!!pendingCancel()"
+  heading="Cancel this booking?"
+  [message]="'Booking ' + (pendingCancel()?.orderReference ?? '') + ' for ' + (pendingCancel()?.equipmentName ?? '') + ' will be withdrawn and the provider notified. This can’t be undone.'"
+  confirmLabel="Cancel booking"
+  dismissLabel="Keep booking"
+  busyLabel="Cancelling…"
+  [danger]="true"
+  [busy]="cancelling()"
+  [error]="cancelError()"
+  (confirmed)="confirmCancel()"
+  (dismissed)="dismissCancel()"
+/>

@@ -1,0 +1,113 @@
+@let equipmentState = equipment();
+<section class="container page">
+  @if (equipmentState.status === 'loading') {
+    <div class="flow" aria-busy="true" aria-label="Loading">
+      <div class="skeleton" style="min-height: 420px"></div>
+      <div class="skeleton" style="min-height: 320px"></div>
+    </div>
+  } @else if (equipmentState.status === 'error') {
+    <div class="state glass" role="alert">
+      <h2>{{ equipmentState.code === 404 ? 'This equipment is not available to book' : "We couldn't load this equipment" }}</h2>
+      <p>{{ equipmentState.code === 404 ? 'It may have been removed or put into maintenance.' : equipmentState.message }}</p>
+      <a class="btn btn--primary" routerLink="/browse">Browse equipment</a>
+    </div>
+  } @else {
+    @let equipmentItem = equipmentState.data;
+    <a class="back" [routerLink]="['/equipment', equipmentItem.equipmentId]">← Back to {{ equipmentItem.name }}</a>
+
+    <header class="flow-header">
+      <p class="eyebrow">Step {{ step() }} of 2</p>
+      <h1>{{ step() === 1 ? 'Choose your dates' : 'Review and accept' }}</h1>
+      <p class="flow-header__sub">{{ equipmentItem.name }} from {{ equipmentItem.companyName }} · {{ equipmentItem.dailyRate | money }} / day</p>
+    </header>
+
+    <div class="flow">
+      @if (step() === 1) {
+        <form class="panel glass form" [formGroup]="form" (submit)="$event.preventDefault(); continueToReview()" novalidate>
+          <div class="dates">
+            <div class="field">
+              <label class="field__label" for="b-start">Start date</label>
+              <input class="input" id="b-start" type="date" formControlName="startDate" [min]="today" />
+            </div>
+            <div class="field">
+              <label class="field__label" for="b-end">End date</label>
+              <input class="input" id="b-end" type="date" formControlName="endDate" [min]="form.controls.startDate.value || today" />
+            </div>
+          </div>
+          <div class="field">
+            <label class="field__label" for="b-qty">Quantity</label>
+            <input class="input qty" id="b-qty" type="number" min="1" [max]="equipmentItem.totalQuantity" formControlName="quantity" />
+            <p class="field__hint">Rental days include both the start and end date. Up to {{ equipmentItem.totalQuantity }} unit(s), depending on dates.</p>
+          </div>
+
+          @let quote = quoteState();
+          <div class="quote-status" aria-live="polite">
+            @switch (quote.status) {
+              @case ('idle') { <p>Pick your dates to get a price.</p> }
+              @case ('loading') { <p>Updating your quote…</p> }
+              @case ('invalid') { <p class="field__error">{{ quote.message }}</p> }
+              @case ('error') { <p class="field__error" role="alert">{{ quote.message }}</p> }
+              @case ('ready') { <p>Available. Your quote is ready.</p> }
+            }
+          </div>
+
+          <button class="btn btn--primary btn--block" type="submit" [disabled]="!readyQuote()">Review agreement</button>
+        </form>
+      } @else {
+        <section class="panel glass" aria-labelledby="agreement-title">
+          <h2 id="agreement-title">Rental agreement</h2>
+          <pre class="agreement" tabindex="0" aria-label="Rental agreement text">{{ readyQuote()?.quote?.agreementText }}</pre>
+
+          @if (submitError(); as failure) {
+            <div class="alert" role="alert">
+              <p>{{ failure.message }}</p>
+              @if (failure.requote) {
+                <button type="button" class="btn alert__action" (click)="requote()">Get a fresh quote</button>
+              }
+            </div>
+          }
+
+          <label class="accept">
+            <input type="checkbox" [formControl]="acceptTerms" />
+            <span>I have read and accept the rental agreement</span>
+          </label>
+          <p class="field__hint">This quote is held until {{ quoteValidUntil() }}. After you confirm, the provider has 30 minutes to approve.</p>
+
+          <div class="actions">
+            <button class="btn btn--primary" type="button" (click)="confirm()" [disabled]="!accepted() || submitting()">
+              {{ submitting() ? 'Confirming…' : 'Confirm booking' }}
+            </button>
+            <button class="btn" type="button" (click)="changeDates()" [disabled]="submitting()">Change dates</button>
+          </div>
+        </section>
+      }
+
+      <app-receipt class="flow__receipt" aria-label="Quote summary">
+        <div class="receipt__head">
+          <span>{{ step() === 1 ? 'Quote' : 'Your quote' }}</span>
+          <span>{{ equipmentItem.categoryName }}</span>
+        </div>
+        <p class="receipt__title">{{ equipmentItem.name }}</p>
+        <p class="receipt__sub">{{ equipmentItem.companyName }} · {{ equipmentItem.city }}</p>
+        @if (readyQuote(); as ready) {
+          <dl class="receipt__rows">
+            <div><dt>Daily rate</dt><dd>{{ ready.quote.dailyRate | money }}</dd></div>
+            <div><dt>Dates</dt><dd>{{ dateRangeLabel() }}</dd></div>
+            <div>
+              <dt>{{ ready.quote.days }} day(s) × {{ ready.request.quantity }} unit(s)</dt>
+              <dd>{{ ready.quote.subtotal | money }}</dd>
+            </div>
+            <div><dt>Deposit, refundable</dt><dd>{{ ready.quote.deposit | money }}</dd></div>
+            <div class="receipt__total"><dt>Total due</dt><dd>{{ ready.quote.total | money }}</dd></div>
+          </dl>
+        } @else {
+          <dl class="receipt__rows">
+            <div><dt>Daily rate</dt><dd>{{ equipmentItem.dailyRate | money }}</dd></div>
+            <div><dt>Deposit per unit</dt><dd>{{ equipmentItem.securityDeposit | money }}</dd></div>
+          </dl>
+        }
+        <p class="receipt__foot">Sent to the provider for approval. Nothing is charged on GearGrid.</p>
+      </app-receipt>
+    </div>
+  }
+</section>

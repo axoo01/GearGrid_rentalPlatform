@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" role="img" aria-labelledby="title">
-  <title id="title">Mock modular stage platform</title>
-  <defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#32243d"/><stop offset="1" stop-color="#6c4761"/></linearGradient></defs>
-  <rect width="800" height="520" fill="url(#bg)"/><circle cx="400" cy="230" r="185" fill="#f8d3aa" opacity=".1"/>
-  <path d="M155 255h490v70H155Z" fill="#d5e2e8" stroke="#8be9fd" stroke-width="5"/><path d="M185 325h430v85H185Z" fill="#314354"/><path d="M185 355h430M185 385h430M285 325v85m115-85v85m115-85v85" stroke="#8be9fd" stroke-width="4" opacity=".55"/>
-  <path d="M220 255 400 120l180 135" fill="none" stroke="#e9d8c6" stroke-width="10"/><path d="M260 255v-75m280 75v-75" stroke="#e9d8c6" stroke-width="7"/>
-  <text x="400" y="475" text-anchor="middle" fill="#f3f6fc" font-family="Arial,sans-serif" font-size="26" letter-spacing="5">MOCK EQUIPMENT</text>
-</svg>

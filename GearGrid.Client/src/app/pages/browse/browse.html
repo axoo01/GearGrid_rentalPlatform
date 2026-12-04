@@ -1,0 +1,127 @@
+@let current = results();
+<section class="container page">
+  <header class="page-header">
+    <h1>Find equipment</h1>
+    @if (current.status === 'ready') {
+      <p class="page-header__meta" aria-live="polite">
+        {{ current.data.totalCount }} {{ current.data.totalCount === 1 ? 'item' : 'items' }} from verified providers
+      </p>
+    }
+  </header>
+
+  <form class="filters glass" [formGroup]="form" role="search" (submit)="$event.preventDefault()">
+    <div class="field filters__search">
+      <label class="field__label" for="f-q">Search</label>
+      <input class="input" id="f-q" type="search" formControlName="q" placeholder="Speakers, tent, generator" autocomplete="off" />
+    </div>
+
+    <div class="field">
+      <label class="field__label" for="f-category">Category</label>
+      <select class="input" id="f-category" formControlName="category">
+        <option value="">All categories</option>
+        @for (category of categories(); track category.categoryId) {
+          <option [value]="'' + category.categoryId">{{ category.categoryName }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="field">
+      <label class="field__label" for="f-city">City</label>
+      <select class="input" id="f-city" formControlName="city">
+        <option value="">Any city</option>
+        @for (city of cities(); track city) {
+          <option [value]="city">{{ city }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="field">
+      <label class="field__label" for="f-min">Min / day</label>
+      <input class="input" id="f-min" type="number" min="0" step="1000" inputmode="numeric" formControlName="min"
+        placeholder="0" [attr.aria-invalid]="formPriceInvalid()" aria-describedby="f-price-error" />
+    </div>
+
+    <div class="field">
+      <label class="field__label" for="f-max">Max / day</label>
+      <input class="input" id="f-max" type="number" min="0" step="1000" inputmode="numeric" formControlName="max"
+        placeholder="Any" [attr.aria-invalid]="formPriceInvalid()" aria-describedby="f-price-error" />
+    </div>
+
+    <div class="field">
+      <label class="field__label" for="f-sort">Sort by</label>
+      <select class="input" id="f-sort" formControlName="sort">
+        @for (sort of sorts; track sort.value) {
+          <option [value]="sort.value">{{ sort.label }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="filters__footer">
+      <label class="switch">
+        <input type="checkbox" formControlName="inStockOnly" />
+        Available today only
+      </label>
+      @if (formPriceInvalid()) {
+        <p class="field__error" id="f-price-error" role="alert">Minimum price can't be higher than the maximum.</p>
+      }
+    </div>
+  </form>
+
+  @if (chips().length) {
+    <div class="active-filters">
+      <ul class="chips" aria-label="Active filters">
+        @for (chip of chips(); track chip.key) {
+          <li class="chip">
+            {{ chip.label }}
+            <button type="button" class="chip__remove" (click)="removeChip(chip.key)" [attr.aria-label]="'Remove filter ' + chip.label">
+              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+            </button>
+          </li>
+        }
+      </ul>
+      <button type="button" class="btn btn--ghost" (click)="clearAll()">Clear all</button>
+    </div>
+  }
+
+  @if (current.status === 'loading') {
+    <div class="card-grid" aria-busy="true" aria-label="Loading equipment">
+      @for (item of skeletons; track item) {
+        <div class="skeleton skeleton--card"></div>
+      }
+    </div>
+  } @else if (current.status === 'error') {
+    <div class="state glass" role="alert">
+      <h2>We couldn't load equipment</h2>
+      <p>{{ current.message }}</p>
+      <button type="button" class="btn btn--primary" (click)="retry()">Try again</button>
+    </div>
+  } @else if (current.data.items.length) {
+    <div class="card-grid">
+      @for (item of current.data.items; track item.equipmentId) {
+        <app-equipment-card [item]="item" />
+      }
+    </div>
+    <app-pagination
+      class="results-pagination"
+      [page]="current.data.page"
+      [pageSize]="current.data.pageSize"
+      [totalCount]="current.data.totalCount"
+      [totalPages]="current.data.totalPages"
+      (pageChange)="goToPage($event)"
+    />
+  } @else if (current.data.totalCount > 0) {
+    <div class="state glass">
+      <h2>That page is empty</h2>
+      <p>There are only {{ current.data.totalPages }} pages of results.</p>
+      <button type="button" class="btn" (click)="goToPage(1)">Back to page 1</button>
+    </div>
+  } @else {
+    <div class="state glass">
+      <h2>No equipment matches</h2>
+      <p>Try a different search, widen the price range, or include gear that's fully booked today.</p>
+      @if (chips().length) {
+        <button type="button" class="btn" (click)="clearAll()">Clear all filters</button>
+      }
+    </div>
+  }
+</section>

@@ -1,0 +1,44 @@
+@use '../shared/admin-table';
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.editor {
+  position: sticky;
+  top: calc(var(--space-8) + var(--space-6));
+  order: 2;
+  padding: var(--space-5);
+
+  h2 {
+    font-size: var(--fs-lg);
+  }
+}
+
+.list {
+  order: 1;
+  min-width: 0;
+}
+
+.optional {
+  color: var(--text-tertiary);
+  font-weight: var(--fw-regular);
+}
+
+.is-editing td {
+  background: var(--accent-soft);
+}
+
+@media (max-width: 899.98px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+
+  .editor {
+    position: static;
+    order: 0;
+  }
+}

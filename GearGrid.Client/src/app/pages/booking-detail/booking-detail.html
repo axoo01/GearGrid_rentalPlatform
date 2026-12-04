@@ -1,0 +1,110 @@
+@let current = state();
+<section class="container page">
+  <a class="back" routerLink="/rentals">← My rentals</a>
+
+  @if (current.status === 'loading') {
+    <div class="skeleton" style="min-height: 480px" aria-busy="true" aria-label="Loading booking"></div>
+  } @else if (current.status === 'error') {
+    <div class="state glass" role="alert">
+      <h2>{{ current.code === 404 ? 'Booking not found' : "We couldn't load this booking" }}</h2>
+      <p>{{ current.code === 404 ? "It doesn't exist or belongs to another account." : current.message }}</p>
+      @if (current.code === 404) {
+        <a class="btn btn--primary" routerLink="/rentals">Back to my rentals</a>
+      } @else {
+        <button type="button" class="btn btn--primary" (click)="retry()">Try again</button>
+      }
+    </div>
+  } @else {
+    @let order = current.order;
+    <header class="order-header">
+      <p class="eyebrow">Booking <span class="ref">{{ order.orderReference }}</span></p>
+      <h1>{{ order.equipmentName }}</h1>
+      <app-status-badge [status]="order.status" [expiresAt]="order.expiresAt" />
+      <p class="order-header__message">{{ statusMessage() }}</p>
+    </header>
+
+    @if (notice(); as message) {
+      <p class="notice glass" role="status">{{ message }}</p>
+    }
+
+    @if (order.providerNotes) {
+      <div class="provider-note glass" [class.provider-note--rejected]="status() === 'Rejected'">
+        <strong>{{ status() === 'Rejected' ? 'Reason from provider:' : 'Note from provider:' }}</strong>
+        {{ order.providerNotes }}
+      </div>
+    }
+
+    <div class="order-grid">
+      <app-receipt aria-label="Booking summary">
+        <div class="receipt__head">
+          <span>Booking</span>
+          <span>{{ order.orderReference }}</span>
+        </div>
+        <p class="receipt__title">
+          <a class="receipt__link" [routerLink]="['/equipment', order.equipmentId]">{{ order.equipmentName }}</a>
+        </p>
+        <p class="receipt__sub">{{ order.categoryName }} · requested {{ formatTimestamp(order.createdAt) }}</p>
+        <dl class="receipt__rows">
+          <div><dt>Dates</dt><dd>{{ formatDateRange(order.startDate, order.endDate, true) }}</dd></div>
+          <div>
+            <dt>{{ order.totalDays }} day(s) × {{ order.quantity }} unit(s)</dt>
+            <dd>{{ order.totalAmount | money }}</dd>
+          </div>
+          <div class="receipt__total"><dt>Rental amount</dt><dd>{{ order.totalAmount | money }}</dd></div>
+        </dl>
+        <p class="receipt__foot">The refundable security deposit is set out in the rental agreement below.</p>
+      </app-receipt>
+
+      <section class="panel glass" aria-labelledby="provider-title">
+        <h2 id="provider-title">Provider</h2>
+        <p class="panel__company">{{ order.companyName }}</p>
+        @if (showContact()) {
+          <dl class="rows">
+            <div><dt>Pick-up</dt><dd>{{ order.companyPhysicalAddress }}</dd></div>
+            <div><dt>Phone</dt><dd><a class="link" [href]="'tel:' + order.companyPhone">{{ order.companyPhone }}</a></dd></div>
+            <div><dt>Email</dt><dd><a class="link" [href]="'mailto:' + order.companyEmail">{{ order.companyEmail }}</a></dd></div>
+          </dl>
+        } @else {
+          <dl class="rows"><div><dt>City</dt><dd>{{ order.companyCity }}</dd></div></dl>
+          <p class="panel__hint">Pick-up address and contact details appear here once the provider approves your booking.</p>
+        }
+
+        @if (cancellable()) {
+          <div class="panel__actions">
+            <button type="button" class="btn btn--danger-outline" (click)="askCancel()">Cancel request</button>
+          </div>
+        }
+      </section>
+    </div>
+
+    @if (order.agreementText) {
+      <section class="panel glass agreement-panel" aria-labelledby="agreement-title">
+        <h2 id="agreement-title">Rental agreement</h2>
+        @if (order.acceptedAt) {
+          <p class="panel__hint">
+            Accepted on {{ formatTimestamp(order.acceptedAt) }}. This is the exact text you agreed to; later changes to the
+            provider's terms don't affect it.
+          </p>
+        }
+        <pre class="agreement" tabindex="0">{{ order.agreementText }}</pre>
+        <div class="panel__actions">
+          <button type="button" class="btn" (click)="print()">Print agreement</button>
+        </div>
+      </section>
+    }
+
+    <app-confirm-dialog
+      [open]="confirmOpen()"
+      heading="Cancel this booking request?"
+      [message]="'Booking ' + order.orderReference + ' will be withdrawn and the held units released. This can’t be undone.'"
+      confirmLabel="Cancel request"
+      dismissLabel="Keep request"
+      busyLabel="Cancelling…"
+      [danger]="true"
+      [busy]="cancelling()"
+      [error]="cancelError()"
+      (confirmed)="confirmCancel()"
+      (dismissed)="dismissCancel()"
+    />
+  }
+</section>

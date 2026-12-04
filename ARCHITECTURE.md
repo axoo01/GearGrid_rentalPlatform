@@ -8,7 +8,7 @@ This document is the team’s source of truth for GearGrid’s application struc
 - Entity Framework Core 10.0 using the Code-First workflow.
 - SQL Server database: `GearGridDB`.
 - JWT-based authentication is the API's default authentication scheme.
-- Angular standalone frontend (`GearGrid.Client`, planned) served at `http://localhost:4200`; the API runs at `http://localhost:5249` (`http` launch profile).
+- Angular 22 standalone frontend (`GearGrid.Client`, zoneless, signals, SCSS, Vitest) served at `http://localhost:4200`; the API runs at `http://localhost:5249` (`http` launch profile).
 - NuGet warnings `NU1902;NU1903` are suppressed in `GearGrid.Api/GearGrid.Api.csproj`.
 
 ## Branch Baseline
@@ -21,12 +21,12 @@ This document is the team’s source of truth for GearGrid’s application struc
 
 - `GearGrid.Api/`: Pure ASP.NET Core Web API project containing domain models, EF Core data access and migrations, services, configuration, controllers, and static equipment images.
 - `GearGrid.Api/Models/`: Six domain entities — `User`, `Company`, `Category`, `Equipment`, `RentalOrder`, and `RentalAgreement`.
-- `GearGrid.Api/Data/`: `ApplicationDbContext.cs` defines the EF Core model; `DbInitializer.cs` applies migrations and seeds default categories and an Admin user on startup. `DevDataSeeder.cs` adds clearly labeled mock provider listings only in Development when no equipment exists.
+- `GearGrid.Api/Data/`: `ApplicationDbContext.cs` defines the EF Core model; `DbInitializer.cs` applies migrations and seeds default categories and an Admin user on startup. `DevDataSeeder.cs` runs on every Development start and adds whatever is missing: a test renter, two approved mock providers and five mock listings (names end in ` M`). Listings are matched by asset code and keep their name, description and image in sync with the seeder; other edits are kept.
 - `GearGrid.Api/Services/`: Business logic and shared helpers. `BookingService` owns pricing, availability, order references, booking creation and stale-order expiry; `OrderStatuses` holds the order status constants.
 - `GearGrid.Api/Controllers/`: API endpoint groups `auth`, `equipment`, `bookings`, `provider`, `admin`. All derive from `ApiControllerBase` (ProblemDetails helpers, `CurrentUserId()`, filter normalization).
 - `GearGrid.Api/DTOs/`: Explicit request and response contracts, grouped by feature. `DTOs/Common/PagedResult.cs` holds the shared paging contract.
 - `GearGrid.Api/Migrations/`: EF Core schema migrations and model snapshot.
-- `GearGrid.Client/` (planned): Angular frontend. TypeScript models must mirror the C# DTOs 1:1 (camelCase JSON).
+- `GearGrid.Client/`: Angular frontend. `src/environments/` holds `apiBaseUrl` (`http://localhost:5249/api`); `src/app/core/` holds app-wide services (`config/api.config.ts` `API_BASE_URL` token, `http/` functional interceptors registered via `provideHttpClient(withInterceptors(...))`, `auth/token-storage.ts`, `theme/theme.service.ts`); `src/app/layout/` holds the shell (glass `Navbar`); `src/app/pages/` holds routed pages (lazy `loadComponent`); `src/styles/` holds `_tokens.scss` and `_base.scss`. TypeScript models must mirror the C# DTOs 1:1 (camelCase JSON).
 
 ## API Conventions
 
@@ -128,6 +128,10 @@ Paginated endpoints accept `page` (default 1) and `pageSize` (default 12) and re
 ### Known Gaps
 
 - Orders store the rental amount (`totalAmount`) but not the deposit; the deposit agreed at booking is only in the agreement text. Showing it as a field needs a schema migration.
+- `EquipmentDetailDto` has no provider contact details (address, phone, email, description) or company id. The details page shows company name, city and terms, and says contact details are shared after approval (they are on `BookingOrderDto`).
+- `GET /api/equipment` has no company filter, so "More from this provider" searches by `keyword=<companyName>` and filters client-side by exact company name.
+- `CreateBookingRequest` has no notes field, so renters can't add a message to a booking request; the client sends only `snapshotToken` and `acceptTerms`.
+- Equipment images can be uploaded or replaced (the `image` field of the create/update multipart request) but not removed; there is no endpoint to clear `imageUrl`.
 
 ## Security & Configuration
 
@@ -161,16 +165,16 @@ The Angular client adapts the team's proposed layout into a translucent "liquid 
 | Glass | `--glass-bg-thin`, `--glass-bg`, `--glass-bg-thick`, `--glass-bg-hover` | white at 4% / 7% / `rgba(22,24,30,.72)` / 10% | white at 45% / 62% / 80% / 78% |
 | Glass edges | `--glass-border`, `--glass-highlight`, `--glass-inner-glow` | white 10% / 18% | ink 8% / white 95% |
 | Blur & depth | `--glass-blur-sm/-/-lg` (12/24/40px + saturate), `--glass-shadow`, `--glass-shadow-lg`, `--scrim` | deep black shadows | soft ink shadows |
-| Text | `--text-primary`, `--text-secondary`, `--text-tertiary`, `--text-on-accent` | white 94% / 68% / 52% | ink 92% / 66% / 56% |
+| Text | `--text-primary`, `--text-secondary`, `--text-tertiary`, `--text-on-accent` | white 94% / 68% / 52% | ink 92% / 66% / 62% |
 | Accent (amber) | `--accent-primary`, `-hover`, `-press`, `--accent-soft`, `--focus-ring` | `#f5a83c` | `#e08e1b` (contrast-adjusted) |
 | Inputs | `--input-bg`, `--input-border`, `--input-border-focus`, `--input-placeholder` | white 5% / 12% | white 70% / ink 14% |
-| Status | `--status-{pending,approved,active,completed,rejected,cancelled,expired,maintenance}` (+ `-bg`), `--danger` | amber, green, blue, zinc, red, zinc, orange | darker equivalents |
-| Paper | `--paper-bg`, `--paper-text`, `--paper-text-muted`, `--paper-rule`, `--paper-accent`, `--paper-shadow` | `#f4eee2` | `#fffaf0` |
+| Status | `--status-{pending,approved,active,completed,rejected,cancelled,expired,maintenance}` (+ `-bg`), `--danger`, `--text-on-danger` | amber, green, blue, zinc, red, zinc, orange | darker equivalents |
+| Paper | `--paper-bg`, `--paper-text`, `--paper-text-muted`, `--paper-rule`, `--paper-accent`, `--paper-shadow`, `--paper-drop-shadow` (filter for the perforated receipt) | `#f4eee2` | `#fffaf0` |
 | Type | `--font-sans`, `--font-display`, `--font-mono`, `--fs-xs … --fs-hero`, `--fw-*`, `--tracking-tight` | Inter / SF Pro fallback, JetBrains Mono | same |
 | Space & radius | `--space-1 … --space-8` (4–64px), `--radius-sm/md/lg/xl/pill` (10/14/22/28/999px), `--container-max` (1152px) | | |
 | Motion | `--ease-spring`, `--ease-out`, `--dur-fast/base/slow` (140/240/420ms) | | |
 
-Small text on glass must keep at least 4.5:1 contrast, which is why `--text-tertiary` sits at 52% (dark) and 56% (light). The canonical token file will live in the Angular client's global styles once scaffolded.
+Small text on glass must keep at least 4.5:1 contrast, which is why `--text-tertiary` sits at 52% (dark, 4.8:1 on glass) and 62% (light, 4.9:1 on glass). The canonical token file is `GearGrid.Client/src/styles/_tokens.scss`; shared primitives (`.glass`, `.container`, `.btn`, `.btn--primary`, `.btn--ghost`, `.btn--icon`) are in `_base.scss`. The theme is stored under `localStorage["gg.theme"]` and applied before first paint by an inline script in `index.html`.
 
 ## Static Assets
 

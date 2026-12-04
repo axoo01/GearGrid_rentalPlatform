@@ -4,44 +4,92 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GearGrid.Data;
 
+/// <summary>
+/// Development-only demo data: two approved mock providers with five equipment listings, and a test renter.
+/// Runs on every Development start and only fills in what is missing, so it is safe on existing databases.
+/// Mock listings are matched by asset code; their name, description and image are kept in sync with the
+/// definitions below, while everything else (rates, quantities, status) is left as edited.
+/// Mock equipment names end in " M" and their images live in wwwroot/images/equipment/mock-*.
+/// </summary>
 public static class DevDataSeeder
 {
     private const string DemoProviderPassword = "DemoProvider@123";
+    private const string TestRenterPassword = "Renter@123";
+    private const string MockDescriptionNote = " (Mock data for development and testing.)";
+
+    private sealed record ProviderSeed(string Email, string Name, string Phone, string CompanyName, string Registration, string City, string Address);
+
+    private sealed record EquipmentSeed(
+        int Provider,
+        string Category,
+        string Name,
+        string AssetCode,
+        string Description,
+        decimal DailyRate,
+        decimal SecurityDeposit,
+        int TotalQuantity,
+        string ImageUrl);
+
+    private static readonly ProviderSeed[] Providers =
+    {
+        new("demo.events@geargrid.local", "Demo Events Provider", "+250780000101", "[MOCK] Kigali Event Gear", "MOCK-KEG-001", "Kigali", "KG 7 Ave, Kigali"),
+        new("demo.production@geargrid.local", "Demo Production Provider", "+250780000102", "[MOCK] Stage & Power Rentals", "MOCK-SPR-002", "Kigali", "KN 5 Rd, Kigali"),
+    };
+
+    private static readonly EquipmentSeed[] EquipmentItems =
+    {
+        new(0, "Audio & Lighting", "Portable PA System M", "MOCK-PA-001",
+            "A portable PA set with two speakers on stands, a powered mixer, a wired microphone and cables. Suits presentations, small events and outdoor gatherings.",
+            45000m, 100000m, 2, "/images/equipment/mock-pa-system.jpg"),
+        new(0, "Tents & Seating", "4×4m Event Tent M", "MOCK-TENT-001",
+            "A weather-resistant marquee with removable windowed side walls, suited to garden parties and small functions.",
+            60000m, 120000m, 3, "/images/equipment/mock-event-tent.jpg"),
+        new(1, "Power & Generators", "3kVA Portable Generator M", "MOCK-GEN-001",
+            "A compact generator for temporary event power and essential equipment.",
+            55000m, 150000m, 2, "/images/equipment/mock-generator.svg"),
+        new(1, "Cameras & AV", "HD Projector & Screen M", "MOCK-AV-001",
+            "An HD projector and portable screen for meetings, training and event playback.",
+            70000m, 180000m, 1, "/images/equipment/mock-projector.svg"),
+        new(0, "Staging & Rigging", "Modular Stage Platform M", "MOCK-STAGE-001",
+            "Modular stage decks on adjustable aluminium legs with access steps, for a performance area or presentation platform.",
+            80000m, 200000m, 4, "/images/equipment/mock-stage.jpg"),
+    };
 
     public static async Task SeedAsync(IServiceProvider serviceProvider)
     {
         await using var scope = serviceProvider.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var passwordHasher = new PasswordHasher<User>();
 
-        if (await context.Equipment.AnyAsync())
+        await EnsureTestRenterAsync(context, passwordHasher);
+        var companies = await EnsureProvidersAsync(context, passwordHasher);
+        await EnsureEquipmentAsync(context, companies);
+    }
+
+    private static async Task EnsureTestRenterAsync(ApplicationDbContext context, PasswordHasher<User> passwordHasher)
+    {
+        const string email = "renter.test@geargrid.local";
+        if (await context.Users.AnyAsync(user => user.Email == email))
         {
             return;
         }
 
-        var categories = await context.Categories.ToDictionaryAsync(category => category.CategoryName);
-        var requiredCategoryNames = new[]
+        var renter = new User
         {
-            "Audio & Lighting",
-            "Tents & Seating",
-            "Power & Generators",
-            "Cameras & AV",
-            "Staging & Rigging"
+            FullName = "Test Renter",
+            Email = email,
+            PhoneNumber = "+250780000201",
+            Role = "Renter"
         };
-        var missingCategories = requiredCategoryNames.Where(name => !categories.ContainsKey(name)).ToArray();
-        if (missingCategories.Length > 0)
-        {
-            throw new InvalidOperationException($"Cannot seed demo equipment. Missing categories: {string.Join(", ", missingCategories)}.");
-        }
+        renter.PasswordHash = passwordHasher.HashPassword(renter, TestRenterPassword);
+        context.Users.Add(renter);
+        await context.SaveChangesAsync();
+    }
 
-        var providerDefinitions = new[]
-        {
-            (Email: "demo.events@geargrid.local", Name: "Demo Events Provider", Phone: "+250780000101", CompanyName: "[MOCK] Kigali Event Gear", Registration: "MOCK-KEG-001", City: "Kigali", Address: "KG 7 Ave, Kigali"),
-            (Email: "demo.production@geargrid.local", Name: "Demo Production Provider", Phone: "+250780000102", CompanyName: "[MOCK] Stage & Power Rentals", Registration: "MOCK-SPR-002", City: "Kigali", Address: "KN 5 Rd, Kigali")
-        };
-
-        var passwordHasher = new PasswordHasher<User>();
-        var providers = new List<(User User, Company Company)>();
-        foreach (var definition in providerDefinitions)
+    private static async Task<List<Company>> EnsureProvidersAsync(ApplicationDbContext context, PasswordHasher<User> passwordHasher)
+    {
+        var companies = new List<Company>();
+        foreach (var definition in Providers)
         {
             var user = await context.Users.FirstOrDefaultAsync(candidate => candidate.Email == definition.Email);
             if (user is null)
@@ -83,84 +131,57 @@ public static class DevDataSeeder
                 await context.SaveChangesAsync();
             }
 
-            providers.Add((user, company));
+            companies.Add(company);
         }
 
-        var equipmentItems = new[]
-        {
-            new Equipment
-            {
-                Company = providers[0].Company,
-                Category = categories["Audio & Lighting"],
-                Name = "[MOCK] Portable PA System",
-                SerialOrAssetCode = "MOCK-PA-001",
-                Description = "A portable PA setup for presentations, small events, and outdoor gatherings.",
-                DailyRate = 45000m,
-                SecurityDeposit = 100000m,
-                TotalQuantity = 2,
-                AvailableQuantity = 2,
-                Status = "Available",
-                ImageUrl = "/images/equipment/mock-pa-system.svg"
-            },
-            new Equipment
-            {
-                Company = providers[0].Company,
-                Category = categories["Tents & Seating"],
-                Name = "[MOCK] 4×4m Event Tent",
-                SerialOrAssetCode = "MOCK-TENT-001",
-                Description = "A weather-resistant event tent suited to garden parties and small functions.",
-                DailyRate = 60000m,
-                SecurityDeposit = 120000m,
-                TotalQuantity = 3,
-                AvailableQuantity = 3,
-                Status = "Available",
-                ImageUrl = "/images/equipment/mock-event-tent.svg"
-            },
-            new Equipment
-            {
-                Company = providers[1].Company,
-                Category = categories["Power & Generators"],
-                Name = "[MOCK] 3kVA Portable Generator",
-                SerialOrAssetCode = "MOCK-GEN-001",
-                Description = "A compact generator for temporary event power and essential equipment.",
-                DailyRate = 55000m,
-                SecurityDeposit = 150000m,
-                TotalQuantity = 2,
-                AvailableQuantity = 2,
-                Status = "Available",
-                ImageUrl = "/images/equipment/mock-generator.svg"
-            },
-            new Equipment
-            {
-                Company = providers[1].Company,
-                Category = categories["Cameras & AV"],
-                Name = "[MOCK] HD Projector & Screen",
-                SerialOrAssetCode = "MOCK-AV-001",
-                Description = "An HD projector and portable screen for meetings, training, and event playback.",
-                DailyRate = 70000m,
-                SecurityDeposit = 180000m,
-                TotalQuantity = 1,
-                AvailableQuantity = 1,
-                Status = "Available",
-                ImageUrl = "/images/equipment/mock-projector.svg"
-            },
-            new Equipment
-            {
-                Company = providers[0].Company,
-                Category = categories["Staging & Rigging"],
-                Name = "[MOCK] Modular Stage Platform",
-                SerialOrAssetCode = "MOCK-STAGE-001",
-                Description = "Modular stage sections for a small performance area or presentation platform.",
-                DailyRate = 80000m,
-                SecurityDeposit = 200000m,
-                TotalQuantity = 4,
-                AvailableQuantity = 4,
-                Status = "Available",
-                ImageUrl = "/images/equipment/mock-stage.svg"
-            }
-        };
+        return companies;
+    }
 
-        context.Equipment.AddRange(equipmentItems);
+    private static async Task EnsureEquipmentAsync(ApplicationDbContext context, List<Company> companies)
+    {
+        var categories = await context.Categories.ToDictionaryAsync(category => category.CategoryName);
+        var assetCodes = EquipmentItems.Select(item => item.AssetCode).ToArray();
+        var existing = await context.Equipment
+            .Where(item => assetCodes.Contains(item.SerialOrAssetCode))
+            .ToListAsync();
+
+        foreach (var seed in EquipmentItems)
+        {
+            var company = companies[seed.Provider];
+            var description = seed.Description + MockDescriptionNote;
+            var item = existing.FirstOrDefault(candidate =>
+                candidate.SerialOrAssetCode == seed.AssetCode && candidate.CompanyId == company.CompanyId);
+
+            if (item is not null)
+            {
+                item.Name = seed.Name;
+                item.Description = description;
+                item.ImageUrl = seed.ImageUrl;
+                continue;
+            }
+
+            // A category an admin renamed or removed only skips that listing; it never blocks startup.
+            if (!categories.TryGetValue(seed.Category, out var category))
+            {
+                continue;
+            }
+
+            context.Equipment.Add(new Equipment
+            {
+                Company = company,
+                Category = category,
+                Name = seed.Name,
+                SerialOrAssetCode = seed.AssetCode,
+                Description = description,
+                DailyRate = seed.DailyRate,
+                SecurityDeposit = seed.SecurityDeposit,
+                TotalQuantity = seed.TotalQuantity,
+                AvailableQuantity = seed.TotalQuantity,
+                Status = "Available",
+                ImageUrl = seed.ImageUrl
+            });
+        }
+
         await context.SaveChangesAsync();
     }
 }

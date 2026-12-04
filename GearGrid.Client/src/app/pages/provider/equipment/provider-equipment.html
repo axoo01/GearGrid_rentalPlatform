@@ -1,0 +1,107 @@
+@let current = state();
+<section class="container page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Provider</p>
+      <h1>My equipment</h1>
+      @if (counts(); as count) {
+        <p class="page-header__meta">{{ count.total }} {{ count.total === 1 ? 'item' : 'items' }}{{ count.maintenance ? ' · ' + count.maintenance + ' in maintenance' : '' }}</p>
+      }
+    </div>
+    <div class="header-actions">
+      @if (current.status === 'ready') {
+        <a class="btn btn--primary" routerLink="/provider/equipment/new">Add equipment</a>
+      }
+      <a class="btn" routerLink="/provider">Back to dashboard</a>
+    </div>
+  </header>
+
+  @if (notice(); as message) {
+    <p class="notice glass" role="status">
+      {{ message }}
+      <button type="button" class="chip__remove" (click)="notice.set(null)" aria-label="Dismiss">✕</button>
+    </p>
+  }
+
+  @if (current.status === 'loading') {
+    <div class="skeleton" style="min-height: 320px" aria-busy="true" aria-label="Loading equipment"></div>
+  } @else if (current.status === 'error') {
+    <app-provider-gate [code]="current.code" [message]="current.message">
+      <button type="button" class="btn btn--primary" (click)="retry()">Try again</button>
+    </app-provider-gate>
+  } @else if (current.items.length === 0) {
+    <div class="state glass">
+      <h2>No equipment yet</h2>
+      <p>Add your first item so renters can find and book it.</p>
+      <a class="btn btn--primary" routerLink="/provider/equipment/new">Add equipment</a>
+    </div>
+  } @else {
+    <div class="table-wrap glass">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th scope="col"><span class="visually-hidden">Image</span></th>
+            <th scope="col">Name</th>
+            <th scope="col">Category</th>
+            <th scope="col" class="num">Daily rate</th>
+            <th scope="col" class="num">Deposit</th>
+            <th scope="col" class="num">Available / total</th>
+            <th scope="col">Status</th>
+            <th scope="col"><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of current.items; track item.equipmentId) {
+            <tr>
+              <td class="thumb-cell">
+                <span class="thumb">
+                  @if (imageSrc(item); as src) {
+                    <img [src]="src" alt="" loading="lazy" />
+                  } @else {
+                    <app-category-icon [category]="item.categoryName" />
+                  }
+                </span>
+              </td>
+              <td data-label="Name">
+                <span class="data-table__primary">{{ item.name }}</span>
+                <span class="ref">{{ item.serialOrAssetCode }}</span>
+              </td>
+              <td data-label="Category">{{ item.categoryName }}</td>
+              <td data-label="Daily rate" class="num">{{ item.dailyRate | money }}</td>
+              <td data-label="Deposit" class="num">{{ item.securityDeposit | money }}</td>
+              <td data-label="Available" class="num">{{ item.availableQuantity }} / {{ item.totalQuantity }}</td>
+              <td data-label="Status"><app-status-badge [status]="item.status" /></td>
+              <td class="data-table__actions">
+                <a class="link" [routerLink]="['/provider/equipment', item.equipmentId, 'edit']">Edit</a>
+                <div class="row-menu">
+                  <button type="button" class="btn btn--ghost btn--icon row-menu__toggle" (click)="toggleMenu(item.equipmentId, $event)"
+                    [attr.aria-expanded]="openMenuId() === item.equipmentId" [attr.aria-label]="'More actions for ' + item.name">⋯</button>
+                  @if (openMenuId() === item.equipmentId) {
+                    <div class="row-menu__panel glass" role="menu">
+                      <a class="row-menu__item row-menu__item--neutral" role="menuitem" [routerLink]="['/equipment', item.equipmentId]">View public page</a>
+                      <button type="button" role="menuitem" class="row-menu__item" (click)="askDelete(item)">Delete</button>
+                    </div>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
+
+<app-confirm-dialog
+  [open]="!!pendingDelete()"
+  heading="Delete this equipment?"
+  [message]="(pendingDelete()?.name ?? '') + ' (' + (pendingDelete()?.serialOrAssetCode ?? '') + ') will be removed from your listings. Items with rental history can’t be deleted; set them to Maintenance instead.'"
+  confirmLabel="Delete"
+  dismissLabel="Keep it"
+  busyLabel="Deleting…"
+  [danger]="true"
+  [busy]="deleting()"
+  [error]="deleteError()"
+  (confirmed)="confirmDelete()"
+  (dismissed)="dismissDelete()"
+/>

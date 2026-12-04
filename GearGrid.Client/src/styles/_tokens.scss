@@ -1,0 +1,196 @@
+// GearGrid — Apple-inspired Liquid Glass design tokens.
+// Dark Mode is the default (:root); Light Mode overrides on [data-theme="light"].
+// Components must use these tokens only — never hard-coded colors. See ARCHITECTURE.md.
+
+:root {
+  color-scheme: dark;
+
+  /* Background & ambient light (glass needs something behind it to refract) */
+  --bg-base: #0b0c10;
+  --bg-ambient-1: rgba(240, 163, 58, 0.16);
+  --bg-ambient-2: rgba(94, 114, 235, 0.14);
+  --bg-gradient:
+    radial-gradient(60% 50% at 15% 0%, var(--bg-ambient-1), transparent 70%),
+    radial-gradient(50% 45% at 90% 20%, var(--bg-ambient-2), transparent 70%),
+    var(--bg-base);
+
+  /* Glass layers: thin → regular → thick (nav, menus, modals) */
+  --glass-bg-thin: rgba(255, 255, 255, 0.04);
+  --glass-bg: rgba(255, 255, 255, 0.07);
+  --glass-bg-thick: rgba(22, 24, 30, 0.72);
+  --glass-bg-hover: rgba(255, 255, 255, 0.1);
+  --glass-blur-sm: blur(12px) saturate(140%);
+  --glass-blur: blur(24px) saturate(160%);
+  --glass-blur-lg: blur(40px) saturate(180%);
+  --glass-border: rgba(255, 255, 255, 0.1);
+  --glass-highlight: rgba(255, 255, 255, 0.18);
+  --glass-inner-glow: inset 0 1px 0 0 var(--glass-highlight), inset 1px 0 0 0 rgba(255, 255, 255, 0.06);
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 40px -8px rgba(0, 0, 0, 0.55);
+  --glass-shadow-lg: 0 24px 80px -12px rgba(0, 0, 0, 0.7);
+  --scrim: rgba(5, 6, 8, 0.55);
+
+  /* Text */
+  --text-primary: rgba(255, 255, 255, 0.94);
+  --text-secondary: rgba(235, 235, 245, 0.68);
+  --text-tertiary: rgba(235, 235, 245, 0.52); /* 4.8:1 on dark glass — minimum for small text */
+  --text-on-accent: #1a1204;
+
+  /* Accent (amber) */
+  --accent-primary: #f5a83c;
+  --accent-primary-hover: #ffb955;
+  --accent-primary-press: #e0952a;
+  --accent-soft: rgba(245, 168, 60, 0.16);
+  --focus-ring: 0 0 0 3px rgba(245, 168, 60, 0.45);
+
+  /* Inputs */
+  --input-bg: rgba(255, 255, 255, 0.05);
+  --input-border: rgba(255, 255, 255, 0.12);
+  --input-border-focus: var(--accent-primary);
+  --input-placeholder: var(--text-tertiary);
+
+  /* Status — names match API status strings (lower-cased) */
+  --status-pending: #f5c451;
+  --status-pending-bg: rgba(245, 196, 81, 0.14);
+  --status-approved: #34d399;
+  --status-approved-bg: rgba(52, 211, 153, 0.14);
+  --status-active: #60a5fa;
+  --status-active-bg: rgba(96, 165, 250, 0.14);
+  --status-completed: #a1a1aa;
+  --status-completed-bg: rgba(161, 161, 170, 0.14);
+  --status-rejected: #f87171;
+  --status-rejected-bg: rgba(248, 113, 113, 0.14);
+  --status-cancelled: #a1a1aa;
+  --status-cancelled-bg: rgba(161, 161, 170, 0.1);
+  --status-expired: #fb923c;
+  --status-expired-bg: rgba(251, 146, 60, 0.12);
+  --status-available: var(--status-approved);
+  --status-available-bg: var(--status-approved-bg);
+  --status-rented: var(--status-active);
+  --status-rented-bg: var(--status-active-bg);
+  --status-maintenance: var(--status-pending);
+  --status-maintenance-bg: var(--status-pending-bg);
+  --danger: #ff6b6b;
+  --danger-bg: rgba(255, 107, 107, 0.12);
+  --text-on-danger: #1a1204;
+
+  /* "Paper" receipt — the deliberate non-glass surface for quotes and bookings */
+  --paper-bg: #f4eee2;
+  --paper-text: #1f1a12;
+  --paper-text-muted: #6b6152;
+  --paper-rule: rgba(31, 26, 18, 0.18);
+  --paper-accent: #a8620a;
+  --paper-shadow: 0 18px 50px -12px rgba(0, 0, 0, 0.6);
+  /* For filter: drop-shadow() on a wrapper, so the shadow follows the perforated (masked) edge */
+  --paper-drop-shadow: drop-shadow(0 16px 22px rgba(0, 0, 0, 0.5));
+
+  /* Typography */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Inter', -apple-system, 'SF Pro Display', var(--font-sans);
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Consolas, monospace;
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.875rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.125rem;
+  --fs-xl: 1.5rem;
+  --fs-2xl: 2rem;
+  --fs-hero: clamp(2.5rem, 5vw + 1rem, 4rem);
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+  --tracking-tight: -0.02em;
+
+  /* Spacing & radius (concentric: inner radius = outer radius − padding) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 22px;
+  --radius-xl: 28px;
+  --radius-pill: 999px;
+  --container-max: 1152px;
+  --gutter: var(--space-4);
+
+  /* Motion */
+  --ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 140ms;
+  --dur-base: 240ms;
+  --dur-slow: 420ms;
+
+  /* Layers */
+  --z-nav: 100;
+  --z-overlay: 200;
+}
+
+// Light theme values, shared by [data-theme='light'] and print.
+@mixin light-theme {
+  color-scheme: light;
+
+  --bg-base: #f3f4f7;
+  --bg-ambient-1: rgba(245, 168, 60, 0.22);
+  --bg-ambient-2: rgba(110, 130, 255, 0.18);
+
+  --glass-bg-thin: rgba(255, 255, 255, 0.45);
+  --glass-bg: rgba(255, 255, 255, 0.62);
+  --glass-bg-thick: rgba(255, 255, 255, 0.8);
+  --glass-bg-hover: rgba(255, 255, 255, 0.78);
+  --glass-border: rgba(15, 20, 30, 0.08);
+  --glass-highlight: rgba(255, 255, 255, 0.95);
+  --glass-inner-glow: inset 0 1px 0 0 var(--glass-highlight), inset 1px 0 0 0 rgba(255, 255, 255, 0.6);
+  --glass-shadow: 0 1px 2px rgba(15, 20, 30, 0.06), 0 12px 36px -10px rgba(15, 20, 30, 0.18);
+  --glass-shadow-lg: 0 24px 70px -16px rgba(15, 20, 30, 0.28);
+  --scrim: rgba(240, 242, 246, 0.55);
+
+  --text-primary: rgba(10, 12, 18, 0.92);
+  --text-secondary: rgba(20, 24, 34, 0.66);
+  --text-tertiary: rgba(20, 24, 34, 0.62); /* 4.9:1 on light glass */
+  --text-on-accent: #1a1204;
+
+  --accent-primary: #e08e1b;
+  --accent-primary-hover: #cf7f10;
+  --accent-primary-press: #b86f0a;
+  --accent-soft: rgba(224, 142, 27, 0.14);
+  --focus-ring: 0 0 0 3px rgba(224, 142, 27, 0.35);
+
+  --input-bg: rgba(255, 255, 255, 0.7);
+  --input-border: rgba(15, 20, 30, 0.14);
+
+  --status-pending: #b7791f;
+  --status-approved: #15803d;
+  --status-active: #1d4ed8;
+  --status-completed: #52525b;
+  --status-rejected: #dc2626;
+  --status-cancelled: #71717a;
+  --status-expired: #c2410c;
+  --danger: #dc2626;
+  --text-on-danger: #ffffff;
+
+  --paper-bg: #fffaf0;
+  --paper-shadow: 0 16px 40px -14px rgba(15, 20, 30, 0.25);
+  --paper-drop-shadow: drop-shadow(0 12px 18px rgba(15, 20, 30, 0.18));
+}
+
+[data-theme='light'] {
+  @include light-theme;
+}
+
+/* Printing always uses the light (ink-on-paper) token values, whatever the screen theme. */
+@media print {
+  :root,
+  [data-theme='light'] {
+    @include light-theme;
+  }
+}
+
+@media (min-width: 768px) {
+  :root {
+    --gutter: var(--space-5);
+  }
+}

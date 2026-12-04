@@ -1,0 +1,116 @@
+:host {
+  display: block;
+  padding-bottom: var(--space-8);
+}
+
+.hero {
+  display: grid;
+  gap: var(--space-7);
+  padding-block: var(--space-7) 0;
+
+  @media (min-width: 960px) {
+    grid-template-columns: 1.25fr 1fr;
+    align-items: center;
+    padding-top: var(--space-8);
+  }
+
+  h1 {
+    max-width: 14ch;
+    font-size: var(--fs-hero);
+    font-weight: var(--fw-bold);
+  }
+
+  &__lede {
+    max-width: 50ch;
+    margin-top: var(--space-4);
+    color: var(--text-secondary);
+    font-size: var(--fs-lg);
+  }
+
+  &__search {
+    display: grid;
+    gap: var(--space-2);
+    max-width: 520px;
+    margin-top: var(--space-5);
+
+    @media (min-width: 560px) {
+      grid-template-columns: 1fr auto;
+    }
+
+    .btn {
+      min-height: 44px;
+    }
+  }
+}
+
+.hero__receipt {
+  justify-self: center;
+  width: min(100%, 400px);
+}
+
+.featured-skeleton {
+  height: 330px;
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: var(--space-5);
+  }
+
+  h3 {
+    margin-top: var(--space-2);
+    font-size: var(--fs-md);
+  }
+
+  p {
+    margin-top: var(--space-1);
+    color: var(--text-secondary);
+    font-size: var(--fs-sm);
+  }
+
+  &__num {
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+  }
+}
+
+.provider-cta {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-6) var(--space-5);
+  background:
+    radial-gradient(80% 120% at 100% 0%, var(--accent-soft), transparent 60%),
+    var(--glass-bg);
+
+  @media (min-width: 768px) {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    padding: var(--space-7);
+  }
+
+  h2 {
+    margin-top: var(--space-1);
+    font-size: var(--fs-2xl);
+  }
+
+  &__points {
+    display: grid;
+    gap: var(--space-2);
+    margin: var(--space-4) 0 0;
+    padding-left: var(--space-5);
+    color: var(--text-secondary);
+  }
+
+  &__button {
+    min-height: 48px;
+    padding-inline: var(--space-6);
+  }
+}

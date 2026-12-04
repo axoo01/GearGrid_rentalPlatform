@@ -4,7 +4,7 @@
 
     <div class="hero__content container">
       <div class="hero__copy">
-      <p class="hero__eyebrow"><span class="hero__eyebrow-dot" aria-hidden="true"></span>Verified local providers</p>
+      <p class="media-chip hero__eyebrow"><span class="hero__eyebrow-dot" aria-hidden="true"></span>Verified local providers</p>
 
       <h1 id="hero-title" class="hero__title">
         <span class="visually-hidden">Rent sound systems, event tents, stage platforms, generators and projectors for your next event.</span>
@@ -27,7 +27,7 @@
       <nav class="hero__popular" aria-label="Popular searches">
         <span>Popular:</span>
         @for (item of popularSearches; track item.q) {
-          <a class="hero__chip" routerLink="/browse" [queryParams]="{ q: item.q }">{{ item.label }}</a>
+          <a class="media-chip media-chip--link" routerLink="/browse" [queryParams]="{ q: item.q }">{{ item.label }}</a>
         }
       </nav>
       </div>

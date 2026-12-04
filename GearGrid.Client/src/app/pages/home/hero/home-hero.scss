@@ -17,25 +17,26 @@
   overflow: hidden;
   background: var(--media-fallback);
   isolation: isolate;
+  /* Melt into the page: the photo turns transparent over its last stretch (an alpha mask, not a colour),
+     so the page background and ambient light show through instead of a painted fade band. */
+  mask-image: linear-gradient(to bottom, black calc(100% - 72px), transparent);
 
   @media (min-width: 960px) {
     align-items: center;
+    mask-image: linear-gradient(to bottom, black calc(100% - 200px), rgb(0 0 0 / 0.55) calc(100% - 90px), transparent);
   }
 
-  /* Scrim: strong at the bottom on phones (text sits low); strong on the left from tablet up.
-     The last layer fades the photo into the page background so it has no hard bottom edge. */
+  /* Scrim: strong at the bottom on phones (text sits low); strong on the left from tablet up. */
   &::after {
     position: absolute;
     inset: 0;
     z-index: -1;
     background:
-      linear-gradient(to top, var(--bg-base) 0, transparent 96px),
       linear-gradient(to top, var(--media-ink) 0%, var(--media-ink) 35%, var(--media-ink-soft) 70%, transparent 100%);
     content: '';
 
     @media (min-width: 960px) {
       background:
-        linear-gradient(to top, var(--bg-base) 0, transparent 120px),
         linear-gradient(to right, var(--media-ink) 0%, var(--media-ink-soft) 50%, transparent 78%),
         linear-gradient(to bottom, var(--media-ink-soft) 0, transparent 180px);
     }
@@ -76,16 +77,7 @@
 }
 
 .hero__eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
   padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--media-chip-border);
-  border-radius: var(--radius-pill);
-  background: var(--media-chip-bg);
-  backdrop-filter: var(--glass-blur-sm);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-medium);
 
   &-dot {
     width: 6px;
@@ -188,20 +180,6 @@
   font-size: var(--fs-sm);
 }
 
-.hero__chip {
-  padding: 2px var(--space-3);
-  border: 1px solid var(--media-chip-border);
-  border-radius: var(--radius-pill);
-  color: var(--media-text);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-medium);
-  text-decoration: none;
-
-  &:hover {
-    border-color: var(--accent-primary);
-    background: var(--media-chip-bg);
-  }
-}
 
 @media (max-width: 479.98px) {
   .hero__search {
@@ -220,7 +198,6 @@
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  .hero__eyebrow,
   .hero__search {
     backdrop-filter: none;
     background: var(--media-ink);

@@ -11,10 +11,8 @@ import { Router, RouterLink } from '@angular/router';
 import { RegistrableRole } from '../../../core/auth/auth.models';
 import { AuthService } from '../../../core/auth/auth.service';
 import { applyServerErrors, controlError } from '../../../core/forms/form-errors';
+import { PHONE_PATTERN } from '../../../core/forms/patterns';
 import { toApiError } from '../../../core/http/problem-details';
-
-/** Mirrors the API's [Phone] check closely enough to catch typos before submitting. */
-const PHONE_PATTERN = /^\+?[0-9\s\-().]{7,20}$/;
 
 /** Group validator: flags `confirmPassword` with `passwordMismatch` when it doesn't match `password`. */
 const passwordsMatch: ValidatorFn = (group: AbstractControl): ValidationErrors | null => {

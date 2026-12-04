@@ -1,0 +1,115 @@
+@let current = state();
+<section class="container page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Provider</p>
+      <h1>Orders</h1>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Order queue">
+      @for (item of tabs; track item.value) {
+        <button type="button" role="tab" class="tabs__tab" [class.tabs__tab--active]="tab() === item.value"
+          [attr.aria-selected]="tab() === item.value" (click)="selectTab(item.value)">{{ item.label }}</button>
+      }
+    </div>
+  </header>
+
+  @if (notice(); as message) {
+    <p class="notice glass" role="status">
+      {{ message }}
+      <button type="button" class="chip__remove" (click)="notice.set(null)" aria-label="Dismiss">✕</button>
+    </p>
+  }
+
+  @if (current.status === 'loading') {
+    <div class="skeleton" style="min-height: 320px" aria-busy="true" aria-label="Loading orders"></div>
+  } @else if (current.status === 'error') {
+    <app-provider-gate [code]="current.code" [message]="current.message">
+      <button type="button" class="btn btn--primary" (click)="retry()">Try again</button>
+    </app-provider-gate>
+  } @else if (current.data.items.length === 0) {
+    <div class="state glass">
+      <h2>{{ tab() === 'pending' ? 'No pending requests' : 'No order history yet' }}</h2>
+      <p>
+        {{ tab() === 'pending'
+          ? 'New booking requests appear here. Renters hold units for 30 minutes while you decide.'
+          : 'Approved, active, completed, rejected, cancelled and expired orders appear here.' }}
+      </p>
+    </div>
+  } @else {
+    <div class="table-wrap glass">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th scope="col">Reference</th>
+            <th scope="col">Renter</th>
+            <th scope="col">Equipment</th>
+            <th scope="col">Dates</th>
+            <th scope="col">Amount</th>
+            <th scope="col">Status</th>
+            <th scope="col"><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (order of current.data.items; track order.orderId) {
+            <tr>
+              <td data-label="Reference">
+                <span class="ref">{{ order.orderReference }}</span>
+                <span class="data-table__secondary">{{ formatTimestamp(order.createdAt) }}</span>
+              </td>
+              <td data-label="Renter">
+                <span class="data-table__primary">{{ order.renterName }}</span>
+                <a class="data-table__secondary link" [href]="'mailto:' + order.renterEmail">{{ order.renterEmail }}</a>
+              </td>
+              <td data-label="Equipment">{{ order.equipmentName }} × {{ order.quantity }}</td>
+              <td data-label="Dates">
+                <span class="data-table__primary">{{ formatDateRange(order.startDate, order.endDate) }}</span>
+                <span class="data-table__secondary">{{ order.totalDays }} day(s)</span>
+              </td>
+              <td data-label="Amount">{{ order.totalAmount | money }}</td>
+              <td data-label="Status">
+                <app-status-badge [status]="order.status" [expiresAt]="order.expiresAt" />
+                @if (order.providerNotes) {
+                  <span class="data-table__secondary note" [title]="order.providerNotes">“{{ order.providerNotes }}”</span>
+                }
+              </td>
+              <td class="data-table__actions">
+                <div class="order-actions">
+                  @for (kind of actionsFor(order); track kind) {
+                    <button type="button" class="btn" [class.btn--primary]="kind === 'approve'" [class.btn--reject]="kind === 'reject'"
+                      (click)="open(kind, order)">{{ kind === 'reject' ? 'Reject' : kind === 'approve' ? 'Approve' : label(kind) }}</button>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pagination class="orders-pagination" [page]="current.data.page" [pageSize]="current.data.pageSize"
+      [totalCount]="current.data.totalCount" [totalPages]="current.data.totalPages" (pageChange)="goToPage($event)" />
+  }
+</section>
+
+@let copy = actionCopy();
+@let pending = action();
+<app-confirm-dialog
+  [open]="!!pending"
+  [heading]="copy?.heading ?? ''"
+  [message]="pending && copy ? copy.message(pending.order) : ''"
+  [confirmLabel]="copy?.confirm ?? 'Confirm'"
+  dismissLabel="Back"
+  [busyLabel]="copy?.busy ?? 'Saving…'"
+  [danger]="!!copy?.danger"
+  [busy]="working()"
+  [confirmDisabled]="confirmDisabled()"
+  [error]="actionError()"
+  (confirmed)="confirm()"
+  (dismissed)="dismiss()"
+>
+  @if (copy && copy.noteRequired !== undefined) {
+    <div class="field dialog-note">
+      <label class="field__label" for="action-note">{{ copy.noteLabel }}</label>
+      <textarea class="input" id="action-note" rows="3" maxlength="1000" [formControl]="note"></textarea>
+    </div>
+  }
+</app-confirm-dialog>

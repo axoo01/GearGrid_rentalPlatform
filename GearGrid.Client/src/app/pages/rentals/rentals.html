@@ -69,7 +69,7 @@
       </div>
     } @else {
       <div class="table-wrap glass">
-        <table class="orders">
+        <table class="data-table">
           <thead>
             <tr>
               <th scope="col">Reference</th>
@@ -85,16 +85,16 @@
               <tr>
                 <td data-label="Reference"><span class="ref">{{ order.orderReference }}</span></td>
                 <td data-label="Equipment">
-                  <span class="orders__primary">{{ order.equipmentName }} × {{ order.quantity }}</span>
-                  <span class="orders__secondary">{{ order.companyName }}</span>
+                  <span class="data-table__primary">{{ order.equipmentName }} × {{ order.quantity }}</span>
+                  <span class="data-table__secondary">{{ order.companyName }}</span>
                 </td>
                 <td data-label="Dates">
-                  <span class="orders__primary">{{ formatDateRange(order.startDate, order.endDate) }}</span>
-                  <span class="orders__secondary">{{ order.totalDays }} day(s)</span>
+                  <span class="data-table__primary">{{ formatDateRange(order.startDate, order.endDate) }}</span>
+                  <span class="data-table__secondary">{{ order.totalDays }} day(s)</span>
                 </td>
                 <td data-label="Amount">{{ order.totalAmount | money }}</td>
                 <td data-label="Status"><app-status-badge [status]="order.status" [expiresAt]="order.expiresAt" /></td>
-                <td class="orders__actions">
+                <td class="data-table__actions">
                   <a class="link" [routerLink]="['/bookings', order.orderId]">Details</a>
                   @if (canCancel(order)) {
                     <div class="row-menu">

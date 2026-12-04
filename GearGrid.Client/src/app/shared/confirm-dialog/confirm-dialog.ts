@@ -2,7 +2,8 @@ import { Component, ElementRef, effect, input, output, viewChild } from '@angula
 
 /**
  * Modal confirmation on the native <dialog> element (built-in focus trap, Escape to close, backdrop).
- * Open it by setting `open` to true; it emits `confirmed` or `dismissed`.
+ * Open it by setting `open` to true; it emits `confirmed` or `dismissed`. Extra content (e.g. a note field)
+ * can be projected between the message and the actions.
  */
 @Component({
   selector: 'app-confirm-dialog',
@@ -10,12 +11,13 @@ import { Component, ElementRef, effect, input, output, viewChild } from '@angula
     <dialog #dialog class="dialog glass" (close)="onNativeClose()" (click)="onBackdropClick($event)" [attr.aria-labelledby]="titleId" [attr.aria-describedby]="messageId">
       <h2 [id]="titleId">{{ heading() }}</h2>
       <p [id]="messageId">{{ message() }}</p>
+      <ng-content />
       @if (error()) {
         <p class="alert" role="alert">{{ error() }}</p>
       }
       <div class="dialog__actions">
         <button type="button" class="btn" (click)="dismiss()" [disabled]="busy()">{{ dismissLabel() }}</button>
-        <button type="button" class="btn dialog__confirm" [class.btn--danger]="danger()" [class.btn--primary]="!danger()" (click)="confirmed.emit()" [disabled]="busy()">
+        <button type="button" class="btn dialog__confirm" [class.btn--danger]="danger()" [class.btn--primary]="!danger()" (click)="confirmed.emit()" [disabled]="busy() || confirmDisabled()">
           {{ busy() ? busyLabel() : confirmLabel() }}
         </button>
       </div>
@@ -51,6 +53,8 @@ export class ConfirmDialog {
   readonly dismissLabel = input('Keep it');
   readonly busyLabel = input('Working…');
   readonly busy = input(false);
+  /** Disable the confirm button (e.g. until a required note is entered in projected content). */
+  readonly confirmDisabled = input(false);
   readonly danger = input(false);
   readonly error = input<string | null>(null);
 

@@ -59,20 +59,27 @@ export const routes: Routes = [
       {
         path: '',
         title: 'Provider dashboard · GearGrid',
-        loadComponent: placeholder,
-        data: { eyebrow: 'Provider', heading: 'Dashboard', note: 'Company status and quick actions.' },
+        loadComponent: () => import('./pages/provider/overview/provider-overview').then((m) => m.ProviderOverview),
       },
       {
         path: 'equipment',
         title: 'My equipment · GearGrid',
-        loadComponent: placeholder,
-        data: { eyebrow: 'Provider', heading: 'My equipment', note: 'Manage your listings here.' },
+        loadComponent: () => import('./pages/provider/equipment/provider-equipment').then((m) => m.ProviderEquipmentList),
+      },
+      {
+        path: 'equipment/new',
+        title: 'Add equipment · GearGrid',
+        loadComponent: () => import('./pages/provider/equipment-form/equipment-form').then((m) => m.EquipmentForm),
+      },
+      {
+        path: 'equipment/:id/edit',
+        title: 'Edit equipment · GearGrid',
+        loadComponent: () => import('./pages/provider/equipment-form/equipment-form').then((m) => m.EquipmentForm),
       },
       {
         path: 'orders',
         title: 'Orders · GearGrid',
-        loadComponent: placeholder,
-        data: { eyebrow: 'Provider', heading: 'Orders', note: 'Incoming requests and history.' },
+        loadComponent: () => import('./pages/provider/orders/provider-orders').then((m) => m.ProviderOrders),
       },
     ],
   },

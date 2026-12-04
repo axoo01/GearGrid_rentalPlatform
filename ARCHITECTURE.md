@@ -131,6 +131,7 @@ Paginated endpoints accept `page` (default 1) and `pageSize` (default 12) and re
 - `EquipmentDetailDto` has no provider contact details (address, phone, email, description) or company id. The details page shows company name, city and terms, and says contact details are shared after approval (they are on `BookingOrderDto`).
 - `GET /api/equipment` has no company filter, so "More from this provider" searches by `keyword=<companyName>` and filters client-side by exact company name.
 - `CreateBookingRequest` has no notes field, so renters can't add a message to a booking request; the client sends only `snapshotToken` and `acceptTerms`.
+- Equipment images can be uploaded or replaced (the `image` field of the create/update multipart request) but not removed; there is no endpoint to clear `imageUrl`.
 
 ## Security & Configuration
 

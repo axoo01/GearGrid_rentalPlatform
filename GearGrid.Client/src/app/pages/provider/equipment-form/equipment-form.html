@@ -1,0 +1,144 @@
+@let current = state();
+<section class="container page">
+  <a class="back" routerLink="/provider/equipment">← My equipment</a>
+
+  @if (current.status === 'loading') {
+    <div class="skeleton" style="min-height: 520px" aria-busy="true" aria-label="Loading"></div>
+  } @else if (current.status === 'error') {
+    @if (isEdit() && current.code === 404) {
+      <div class="state glass" role="alert">
+        <h2>Equipment not found</h2>
+        <p>It may have been deleted, or it belongs to another company.</p>
+        <a class="btn btn--primary" routerLink="/provider/equipment">Back to my equipment</a>
+      </div>
+    } @else {
+      <app-provider-gate [code]="current.code" [message]="current.message" />
+    }
+  } @else {
+    <header class="page-header">
+      <div>
+        <p class="eyebrow">Provider</p>
+        <h1>{{ isEdit() ? 'Edit equipment' : 'Add equipment' }}</h1>
+        @if (item(); as existing) {
+          <p class="page-header__meta">{{ existing.name }} · <span class="ref">{{ existing.serialOrAssetCode }}</span></p>
+        }
+      </div>
+    </header>
+
+    <form class="equipment-form glass form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      @if (formError(); as message) {
+        <div class="alert" role="alert">{{ message }}</div>
+      }
+
+      <div class="grid-2">
+        <div class="field">
+          <label class="field__label" for="e-category">Category</label>
+          <select class="input" id="e-category" formControlName="categoryId" [attr.aria-invalid]="!!error(form.controls.categoryId, 'Category')">
+            <option [ngValue]="0" disabled>Choose a category</option>
+            @for (category of categories(); track category.categoryId) {
+              <option [ngValue]="category.categoryId">{{ category.categoryName }}</option>
+            }
+          </select>
+          @if (error(form.controls.categoryId, 'Category'); as message) {
+            <p class="field__error">{{ message === 'Category is invalid.' ? 'Choose a category.' : message }}</p>
+          }
+        </div>
+        <div class="field">
+          <label class="field__label" for="e-name">Name</label>
+          <input class="input" id="e-name" formControlName="name" placeholder="JBL PRX815 powered speaker" [attr.aria-invalid]="!!error(form.controls.name, 'Name')" />
+          @if (error(form.controls.name, 'Name'); as message) { <p class="field__error">{{ message }}</p> }
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label class="field__label" for="e-code">Serial / asset code</label>
+          <input class="input mono" id="e-code" formControlName="serialOrAssetCode" placeholder="KSC-AUD-015" [attr.aria-invalid]="!!error(form.controls.serialOrAssetCode, 'Asset code')" />
+          <p class="field__hint">For your records; renters don't see it.</p>
+          @if (error(form.controls.serialOrAssetCode, 'Asset code'); as message) { <p class="field__error">{{ message }}</p> }
+        </div>
+        <div class="field">
+          <label class="field__label" for="e-qty">Total quantity</label>
+          <input class="input" id="e-qty" type="number" min="1" step="1" formControlName="totalQuantity" [attr.aria-invalid]="!!error(form.controls.totalQuantity, 'Total quantity')" />
+          @if (error(form.controls.totalQuantity, 'Total quantity'); as message) {
+            <p class="field__error">{{ message }}</p>
+          } @else if (item(); as existing) {
+            <p class="field__hint">{{ existing.availableQuantity }} unit(s) free today.</p>
+          }
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field__label" for="e-desc">Description</label>
+        <textarea class="input" id="e-desc" rows="3" formControlName="description" placeholder="What's included, power, size, condition" [attr.aria-invalid]="!!error(form.controls.description, 'Description')"></textarea>
+        @if (error(form.controls.description, 'Description'); as message) { <p class="field__error">{{ message }}</p> }
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label class="field__label" for="e-rate">Daily rate (RF)</label>
+          <input class="input" id="e-rate" type="number" min="0" step="500" inputmode="decimal" formControlName="dailyRate" [attr.aria-invalid]="!!error(form.controls.dailyRate, 'Daily rate')" />
+          @if (error(form.controls.dailyRate, 'Daily rate'); as message) {
+            <p class="field__error">{{ form.controls.dailyRate.hasError('min') ? 'Daily rate must be more than 0.' : message }}</p>
+          }
+        </div>
+        <div class="field">
+          <label class="field__label" for="e-deposit">Security deposit per unit (RF)</label>
+          <input class="input" id="e-deposit" type="number" min="0" step="500" inputmode="decimal" formControlName="securityDeposit" [attr.aria-invalid]="!!error(form.controls.securityDeposit, 'Deposit')" />
+          <p class="field__hint">Refundable; use 0 for none.</p>
+          @if (error(form.controls.securityDeposit, 'Deposit'); as message) { <p class="field__error">{{ message }}</p> }
+        </div>
+      </div>
+
+      @if (isEdit()) {
+        <div class="field">
+          <label class="field__label" for="e-status">Status</label>
+          <select class="input" id="e-status" formControlName="status">
+            @for (option of statusOptions(); track option.value) {
+              <option [ngValue]="option.value">{{ option.label }}</option>
+            }
+          </select>
+          @if (error(form.controls.status, 'Status'); as message) { <p class="field__error">{{ message }}</p> }
+        </div>
+      }
+
+      <div class="field">
+        <label class="field__label" for="e-terms">Equipment-specific terms <span class="optional">(optional)</span></label>
+        <textarea class="input" id="e-terms" rows="2" formControlName="specificTerms" placeholder="e.g. Must be returned with a full fuel tank"></textarea>
+      </div>
+
+      <div class="field">
+        <span class="field__label" id="e-image-label">Photo <span class="optional">(optional)</span></span>
+        <div class="upload">
+          <div class="upload__preview">
+            @if (previewUrl(); as url) {
+              <img [src]="url" alt="Selected photo preview" />
+            } @else if (currentImage(); as src) {
+              <img [src]="src" alt="Current photo" />
+            } @else {
+              <app-category-icon class="upload__icon" [category]="''" />
+            }
+          </div>
+          <div class="upload__controls">
+            <label class="btn" for="e-image">{{ previewUrl() || currentImage() ? 'Replace photo' : 'Choose photo' }}</label>
+            <input #fileInput class="visually-hidden" id="e-image" type="file" [accept]="acceptTypes" aria-labelledby="e-image-label" (change)="onFileSelected($event)" />
+            @if (imageFile(); as file) {
+              <p class="field__hint">{{ file.name }} · {{ (file.size / 1024).toFixed(0) }} KB</p>
+              <button type="button" class="link upload__clear" (click)="clearSelectedImage(fileInput)">Remove selection</button>
+            } @else {
+              <p class="field__hint">JPG, PNG or WebP, up to 2 MB.{{ currentImage() ? ' Leave empty to keep the current photo.' : '' }}</p>
+            }
+            @if (imageError(); as message) { <p class="field__error" role="alert">{{ message }}</p> }
+          </div>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button class="btn btn--primary" type="submit" [disabled]="submitting()">
+          {{ submitting() ? 'Saving…' : isEdit() ? 'Save changes' : 'Add equipment' }}
+        </button>
+        <a class="btn" routerLink="/provider/equipment">Cancel</a>
+      </div>
+    </form>
+  }
+</section>

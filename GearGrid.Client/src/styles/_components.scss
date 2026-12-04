@@ -252,3 +252,142 @@ select.input {
     }
   }
 }
+
+/* Responsive data table: glass table on desktop, stacked key-value cards on mobile.
+   Give each <td> a data-label for its mobile caption; put row actions in .data-table__actions. */
+.table-wrap {
+  padding: var(--space-2) var(--space-4);
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+
+  th {
+    padding: var(--space-3) var(--space-2);
+    color: var(--text-tertiary);
+    font-weight: var(--fw-regular);
+    text-align: left;
+  }
+
+  td {
+    padding: var(--space-4) var(--space-2);
+    border-top: 1px solid var(--glass-border);
+    vertical-align: middle;
+  }
+
+  &__primary,
+  &__secondary {
+    display: block;
+  }
+
+  &__secondary {
+    color: var(--text-tertiary);
+    font-size: var(--fs-xs);
+  }
+
+  &__actions {
+    white-space: nowrap;
+    text-align: right;
+
+    > * {
+      vertical-align: middle;
+    }
+  }
+}
+
+.row-menu {
+  position: relative;
+  display: inline-block;
+  margin-left: var(--space-2);
+
+  &__panel {
+    position: absolute;
+    right: 0;
+    z-index: var(--z-overlay);
+    min-width: 170px;
+    padding: var(--space-1);
+    background: var(--glass-bg-thick);
+    border-radius: var(--radius-md);
+  }
+
+  &__item {
+    width: 100%;
+    padding: var(--space-2) var(--space-3);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--danger);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-semibold);
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--danger-bg);
+    }
+  }
+}
+
+/* Mobile: each row becomes a stacked key-value card */
+@media (max-width: 767.98px) {
+  .table-wrap {
+    padding: var(--space-1) var(--space-4);
+  }
+
+  .data-table {
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+    }
+
+    tr {
+      display: block;
+      padding-block: var(--space-4);
+
+      + tr {
+        border-top: 1px solid var(--glass-border);
+      }
+    }
+
+    td {
+      display: grid;
+      grid-template-columns: 100px 1fr;
+      gap: var(--space-3);
+      padding: var(--space-1) 0;
+      border: 0;
+
+      &[data-label]::before {
+        content: attr(data-label);
+        color: var(--text-tertiary);
+      }
+    }
+
+    &__actions {
+      display: flex !important;
+      gap: var(--space-3);
+      margin-top: var(--space-2);
+      text-align: left;
+    }
+  }
+
+  .row-menu__panel {
+    right: auto;
+    left: 0;
+  }
+}
+
+/* Non-destructive row menu entries (links or buttons) */
+.row-menu__item--neutral {
+  display: block;
+  color: var(--text-primary);
+  text-decoration: none;
+
+  &:hover {
+    background: var(--glass-bg-hover);
+  }
+}

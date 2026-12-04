@@ -1,0 +1,159 @@
+@let current = state();
+<section class="container page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Provider dashboard</p>
+      <h1>{{ company()?.companyName || 'Set up your company' }}</h1>
+    </div>
+    @if (approved()) {
+      <div class="header-actions">
+        <a class="btn btn--primary" routerLink="/provider/equipment">Manage equipment</a>
+        <a class="btn" routerLink="/provider/orders">Incoming orders</a>
+      </div>
+    }
+  </header>
+
+  @if (notice(); as message) {
+    <p class="notice glass" role="status">{{ message }}</p>
+  }
+
+  @if (current.status === 'loading') {
+    <div class="skeleton" style="min-height: 160px" aria-busy="true" aria-label="Loading company"></div>
+  } @else if (current.status === 'error') {
+    <div class="state glass" role="alert">
+      <h2>We couldn't load your company</h2>
+      <p>{{ current.message }}</p>
+      <button type="button" class="btn btn--primary" (click)="retry()">Try again</button>
+    </div>
+  } @else {
+    @if (current.status === 'none') {
+      <div class="status-card glass">
+        <h2>Create your company profile</h2>
+        <p>Renters see these details on your listings. An admin reviews new profiles before you can add equipment.</p>
+      </div>
+    } @else {
+      @let company = current.company;
+      <div class="status-card glass" [class.status-card--rejected]="company.verificationStatus === 'Rejected'">
+        <app-status-badge [status]="company.verificationStatus" />
+        <p>{{ messages[company.verificationStatus] }}</p>
+        @if (company.verificationStatus === 'Rejected' && company.adminNotes) {
+          <div class="admin-note" role="alert">
+            <strong>Reason from the admin:</strong>
+            <p>{{ company.adminNotes }}</p>
+          </div>
+        } @else if (company.adminNotes) {
+          <p class="status-card__meta">Admin note: {{ company.adminNotes }}</p>
+        }
+        @if (company.verifiedAt) {
+          <p class="status-card__meta">Approved on {{ formatTimestamp(company.verifiedAt) }}</p>
+        }
+      </div>
+
+      @if (approved()) {
+        <div class="quick-links">
+          <a class="quick-link glass" routerLink="/provider/equipment">
+            <span class="quick-link__label">Equipment</span>
+            <strong>{{ stats()?.equipment ?? '–' }}</strong>
+            <span class="quick-link__meta">{{ stats() ? stats()!.availableToday + ' available today' : 'Manage your listings' }}</span>
+          </a>
+          <a class="quick-link glass" routerLink="/provider/orders">
+            <span class="quick-link__label">Pending requests</span>
+            <strong>{{ stats()?.pendingOrders ?? '–' }}</strong>
+            <span class="quick-link__meta">Approve within 30 minutes</span>
+          </a>
+          <a class="quick-link glass" routerLink="/provider/equipment/new">
+            <span class="quick-link__label">Add equipment</span>
+            <strong aria-hidden="true">+</strong>
+            <span class="quick-link__meta">List a new item</span>
+          </a>
+        </div>
+      }
+    }
+
+    <section class="section profile" aria-labelledby="profile-title">
+      <div class="section__head">
+        <h2 id="profile-title">Company profile</h2>
+        @if (!editing()) {
+          <button type="button" class="btn" (click)="startEditing()">Edit profile</button>
+        }
+      </div>
+
+      @if (editing()) {
+        <form class="glass profile-form form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+          @if (formError(); as message) {
+            <div class="alert" role="alert">{{ message }}</div>
+          }
+
+          <div class="grid-2">
+            <div class="field">
+              <label class="field__label" for="c-name">Company name</label>
+              <input class="input" id="c-name" formControlName="companyName" autocomplete="organization" [attr.aria-invalid]="!!error(form.controls.companyName, 'Company name')" />
+              @if (error(form.controls.companyName, 'Company name'); as message) { <p class="field__error">{{ message }}</p> }
+            </div>
+            <div class="field">
+              <label class="field__label" for="c-reg">Registration number</label>
+              <input class="input" id="c-reg" formControlName="registrationNumber" [attr.aria-invalid]="!!error(form.controls.registrationNumber, 'Registration number')" />
+              @if (error(form.controls.registrationNumber, 'Registration number'); as message) { <p class="field__error">{{ message }}</p> }
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="c-desc">Description</label>
+            <textarea class="input textarea" id="c-desc" rows="3" formControlName="description" placeholder="What you rent out and where you operate" [attr.aria-invalid]="!!error(form.controls.description, 'Description')"></textarea>
+            @if (error(form.controls.description, 'Description'); as message) { <p class="field__error">{{ message }}</p> }
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label class="field__label" for="c-phone">Business phone</label>
+              <input class="input" id="c-phone" type="tel" formControlName="businessPhone" autocomplete="tel" [attr.aria-invalid]="!!error(form.controls.businessPhone, 'Business phone')" />
+              @if (error(form.controls.businessPhone, 'Business phone'); as message) { <p class="field__error">{{ message }}</p> }
+            </div>
+            <div class="field">
+              <label class="field__label" for="c-email">Business email</label>
+              <input class="input" id="c-email" type="email" formControlName="businessEmail" autocomplete="email" [attr.aria-invalid]="!!error(form.controls.businessEmail, 'Business email')" />
+              @if (error(form.controls.businessEmail, 'Business email'); as message) { <p class="field__error">{{ message }}</p> }
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label class="field__label" for="c-city">City</label>
+              <input class="input" id="c-city" formControlName="city" autocomplete="address-level2" [attr.aria-invalid]="!!error(form.controls.city, 'City')" />
+              @if (error(form.controls.city, 'City'); as message) { <p class="field__error">{{ message }}</p> }
+            </div>
+            <div class="field">
+              <label class="field__label" for="c-address">Pick-up address</label>
+              <input class="input" id="c-address" formControlName="physicalAddress" autocomplete="street-address" [attr.aria-invalid]="!!error(form.controls.physicalAddress, 'Pick-up address')" />
+              @if (error(form.controls.physicalAddress, 'Pick-up address'); as message) { <p class="field__error">{{ message }}</p> }
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="c-terms">Default terms and conditions</label>
+            <textarea class="input textarea" id="c-terms" rows="5" formControlName="defaultTermsAndConditions" placeholder="1. Equipment must be returned clean.&#10;2. Late returns are charged at the daily rate." [attr.aria-invalid]="!!error(form.controls.defaultTermsAndConditions, 'Terms')"></textarea>
+            <p class="field__hint">Included in every rental agreement. Changes apply to new bookings only.</p>
+            @if (error(form.controls.defaultTermsAndConditions, 'Terms'); as message) { <p class="field__error">{{ message }}</p> }
+          </div>
+
+          <div class="form-actions">
+            <button class="btn btn--primary" type="submit" [disabled]="submitting()">
+              {{ submitting() ? 'Saving…' : current.status === 'none' ? 'Create profile' : company()?.verificationStatus === 'Rejected' ? 'Save and resubmit' : 'Save changes' }}
+            </button>
+            @if (current.status === 'ready' && company()?.verificationStatus !== 'Rejected') {
+              <button class="btn" type="button" (click)="cancelEditing()" [disabled]="submitting()">Cancel</button>
+            }
+          </div>
+        </form>
+      } @else if (company(); as details) {
+        <dl class="glass profile-summary">
+          <div><dt>Registration</dt><dd>{{ details.registrationNumber }}</dd></div>
+          <div><dt>Phone</dt><dd>{{ details.businessPhone }}</dd></div>
+          <div><dt>Email</dt><dd>{{ details.businessEmail }}</dd></div>
+          <div><dt>Pick-up address</dt><dd>{{ details.physicalAddress }}, {{ details.city }}</dd></div>
+          <div class="profile-summary__wide"><dt>Description</dt><dd>{{ details.description }}</dd></div>
+        </dl>
+      }
+    </section>
+  }
+</section>

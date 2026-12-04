@@ -4,7 +4,7 @@ import { OrderStatus } from '../../core/booking/booking.models';
 import { Clock } from '../../core/clock';
 
 /**
- * Status dot + label using the `--status-<status>` tokens. For a Pending order with a hold deadline it
+ * Status dot + label using the `--status-<status>` tokens (order, company verification or equipment status). For a Pending order with a hold deadline it
  * shows a live countdown and flips to Expired the moment the deadline passes.
  */
 @Component({
@@ -33,19 +33,26 @@ import { Clock } from '../../core/clock';
     .badge[data-status='rejected'] { --dot: var(--status-rejected); }
     .badge[data-status='cancelled'] { --dot: var(--status-cancelled); }
     .badge[data-status='expired'] { --dot: var(--status-expired); }
+    .badge[data-status='available'] { --dot: var(--status-available); }
+    .badge[data-status='rented'] { --dot: var(--status-rented); }
+    .badge[data-status='maintenance'] { --dot: var(--status-maintenance); }
     .badge__hold { color: var(--status-pending); font-family: var(--font-mono); font-size: var(--fs-xs); white-space: nowrap; }
   `,
 })
 export class StatusBadge {
   private readonly clock = inject(Clock);
 
-  readonly status = input.required<OrderStatus>();
+  /** Any status string: order (Pending…Expired), company (Pending/Approved/Rejected) or equipment (Available/Rented/Maintenance). */
+  readonly status = input.required<string>();
   readonly expiresAt = input<string | null>(null);
   /** Show the ticking hold countdown for Pending orders. */
   readonly showCountdown = input(true);
 
-  protected readonly shown = computed(() =>
-    effectiveStatus({ status: this.status(), expiresAt: this.expiresAt() }, this.clock.now()),
+  /** Only order holds expire; other statuses are shown as given. */
+  protected readonly shown = computed<string>(() =>
+    this.expiresAt()
+      ? effectiveStatus({ status: this.status() as OrderStatus, expiresAt: this.expiresAt() }, this.clock.now())
+      : this.status(),
   );
 
   protected readonly countdown = computed(() => {

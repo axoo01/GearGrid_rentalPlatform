@@ -1,0 +1,41 @@
+@use '../shared/admin-table';
+
+.details-row td {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: var(--space-3) var(--space-4);
+  margin: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--glass-bg-thin);
+
+  dt {
+    color: var(--text-tertiary);
+    font-size: var(--fs-xs);
+  }
+
+  dd {
+    margin: var(--space-1) 0 0;
+    white-space: pre-line;
+  }
+
+  &__wide {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .details-row {
+    border-top: 0;
+    padding-top: 0;
+
+    td {
+      display: block;
+    }
+  }
+}

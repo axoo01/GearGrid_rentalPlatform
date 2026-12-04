@@ -1,0 +1,108 @@
+@let current = state();
+<section class="container page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Admin</p>
+      <h1>Companies</h1>
+      @if (current.status === 'ready') {
+        <p class="page-header__meta">{{ current.data.totalCount }} {{ current.data.totalCount === 1 ? 'company' : 'companies' }}</p>
+      }
+    </div>
+    <div class="tabs" role="tablist" aria-label="Verification status">
+      @for (item of tabs; track item.value) {
+        <button type="button" role="tab" class="tabs__tab" [class.tabs__tab--active]="tab() === item.value"
+          [attr.aria-selected]="tab() === item.value" (click)="selectTab(item.value)">{{ item.label }}</button>
+      }
+    </div>
+  </header>
+
+  @if (notice(); as message) {
+    <p class="notice glass" role="status">
+      {{ message }}
+      <button type="button" class="chip__remove" (click)="notice.set(null)" aria-label="Dismiss">✕</button>
+    </p>
+  }
+
+  @if (current.status === 'loading') {
+    <div class="skeleton" style="min-height: 320px" aria-busy="true" aria-label="Loading companies"></div>
+  } @else if (current.status === 'error') {
+    <div class="state glass" role="alert">
+      <h2>We couldn't load companies</h2>
+      <p>{{ current.message }}</p>
+      <button type="button" class="btn btn--primary" (click)="retry()">Try again</button>
+    </div>
+  } @else if (companies().length === 0) {
+    <div class="state glass">
+      <h2>{{ tab() === 'pending' ? 'No companies awaiting review' : 'No companies here' }}</h2>
+      <p>{{ tab() === 'pending' ? 'New and resubmitted provider profiles appear here.' : 'Try another tab.' }}</p>
+    </div>
+  } @else {
+    <div class="table-wrap glass">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th scope="col">Company</th>
+            <th scope="col">Owner</th>
+            <th scope="col">City</th>
+            <th scope="col">Submitted</th>
+            <th scope="col">Status</th>
+            <th scope="col"><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (company of companies(); track company.companyId) {
+            <tr>
+              <td data-label="Company">
+                <span class="data-table__primary">{{ company.companyName }}</span>
+                <span class="data-table__secondary">Reg. {{ company.registrationNumber }}</span>
+              </td>
+              <td data-label="Owner">
+                <span class="data-table__primary">{{ company.ownerName }}</span>
+                <a class="data-table__secondary link" [href]="'mailto:' + company.ownerEmail">{{ company.ownerEmail }}</a>
+              </td>
+              <td data-label="City">{{ company.city }}</td>
+              <td data-label="Submitted">{{ formatTimestamp(company.createdAt) }}</td>
+              <td data-label="Status">
+                <app-status-badge [status]="company.verificationStatus" />
+                @if (company.adminNotes) {
+                  <span class="data-table__secondary note" [title]="company.adminNotes">“{{ company.adminNotes }}”</span>
+                }
+              </td>
+              <td class="data-table__actions">
+                <div class="row-actions">
+                  <button type="button" class="btn btn--ghost" (click)="toggleDetails(company.companyId)"
+                    [attr.aria-expanded]="expanded() === company.companyId" [attr.aria-controls]="'company-' + company.companyId">
+                    {{ expanded() === company.companyId ? 'Hide details' : 'Details' }}
+                  </button>
+                  @if (company.verificationStatus === 'Pending') {
+                    <button type="button" class="btn btn--primary" (click)="open('approve', company)">Approve</button>
+                    <button type="button" class="btn btn--danger-outline" (click)="open('reject', company)">Reject</button>
+                  }
+                </div>
+              </td>
+            </tr>
+            @if (expanded() === company.companyId) {
+              <tr class="details-row" [id]="'company-' + company.companyId">
+                <td colspan="6">
+                  <dl class="details">
+                    <div class="details__wide"><dt>Description</dt><dd>{{ company.description }}</dd></div>
+                    <div><dt>Business phone</dt><dd>{{ company.businessPhone }}</dd></div>
+                    <div><dt>Business email</dt><dd><a class="link" [href]="'mailto:' + company.businessEmail">{{ company.businessEmail }}</a></dd></div>
+                    <div><dt>Pick-up address</dt><dd>{{ company.physicalAddress }}, {{ company.city }}</dd></div>
+                    @if (company.verifiedAt) {
+                      <div><dt>Approved on</dt><dd>{{ formatTimestamp(company.verifiedAt) }}</dd></div>
+                    }
+                  </dl>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pagination class="list-pagination" [page]="current.data.page" [pageSize]="current.data.pageSize"
+      [totalCount]="current.data.totalCount" [totalPages]="current.data.totalPages" (pageChange)="goToPage($event)" />
+  }
+</section>
+
+<app-company-review-dialog [review]="review()" (reviewed)="onReviewed($event)" (closed)="review.set(null)" />

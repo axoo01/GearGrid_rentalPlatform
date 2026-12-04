@@ -114,15 +114,6 @@
   white-space: pre-wrap;
 }
 
-.btn--danger-outline {
-  border-color: var(--danger);
-  color: var(--danger);
-
-  &:hover {
-    background: var(--danger-bg);
-  }
-}
-
 @media print {
   .back,
   .panel__actions,

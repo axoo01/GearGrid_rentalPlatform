@@ -1,0 +1,85 @@
+@let current = state();
+@let filters = query();
+<section class="container page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Admin</p>
+      <h1>Orders</h1>
+      @if (current.status === 'ready') {
+        <p class="page-header__meta">{{ current.data.totalCount }} {{ filters.status ? filters.status.toLowerCase() : '' }} {{ current.data.totalCount === 1 ? 'order' : 'orders' }}</p>
+      }
+    </div>
+  </header>
+
+  <div class="filter-bar">
+    <div class="field">
+      <label class="field__label" for="order-status">Status</label>
+      <select class="input" id="order-status" (change)="selectStatus($any($event.target).value)">
+        <option value="" [selected]="!filters.status">All statuses</option>
+        @for (status of statuses; track status) {
+          <option [attr.value]="status" [selected]="filters.status === status">{{ status }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  @if (current.status === 'loading') {
+    <div class="skeleton" style="min-height: 320px" aria-busy="true" aria-label="Loading orders"></div>
+  } @else if (current.status === 'error') {
+    <div class="state glass" role="alert">
+      <h2>We couldn't load orders</h2>
+      <p>{{ current.message }}</p>
+      <button type="button" class="btn btn--primary" (click)="retry()">Try again</button>
+    </div>
+  } @else if (current.data.items.length === 0) {
+    <div class="state glass">
+      <h2>No orders{{ filters.status ? ' with status ' + filters.status : ' yet' }}</h2>
+      <p>Bookings from every provider appear here.</p>
+    </div>
+  } @else {
+    <div class="table-wrap glass">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th scope="col">Reference</th>
+            <th scope="col">Equipment</th>
+            <th scope="col">Renter</th>
+            <th scope="col">Provider</th>
+            <th scope="col">Dates</th>
+            <th scope="col" class="num">Total</th>
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (order of current.data.items; track order.orderId) {
+            <tr>
+              <td data-label="Reference">
+                <span class="ref">{{ order.orderReference }}</span>
+                <span class="data-table__secondary">{{ formatTimestamp(order.createdAt) }}</span>
+              </td>
+              <td data-label="Equipment">{{ order.equipmentName }} × {{ order.quantity }}</td>
+              <td data-label="Renter">
+                <span class="data-table__primary">{{ order.renterName }}</span>
+                <a class="data-table__secondary link" [href]="'mailto:' + order.renterEmail">{{ order.renterEmail }}</a>
+              </td>
+              <td data-label="Provider">{{ order.companyName }}</td>
+              <td data-label="Dates">
+                <span class="data-table__primary">{{ formatDateRange(order.startDate, order.endDate) }}</span>
+                <span class="data-table__secondary">{{ order.totalDays }} day(s)</span>
+              </td>
+              <td data-label="Total" class="num">{{ order.totalAmount | money }}</td>
+              <td data-label="Status">
+                <app-status-badge [status]="order.status" [expiresAt]="order.expiresAt" />
+                @if (order.providerNotes) {
+                  <span class="data-table__secondary note" [title]="order.providerNotes">“{{ order.providerNotes }}”</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pagination class="list-pagination" [page]="current.data.page" [pageSize]="current.data.pageSize"
+      [totalCount]="current.data.totalCount" [totalPages]="current.data.totalPages" (pageChange)="goToPage($event)" />
+  }
+</section>

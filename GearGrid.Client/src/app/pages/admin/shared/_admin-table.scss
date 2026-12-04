@@ -1,0 +1,41 @@
+// Shared bits for the admin list pages (used with @use from each page stylesheet).
+
+.note {
+  display: block;
+  max-width: 240px;
+  margin-top: var(--space-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+
+  .btn {
+    min-height: 36px;
+  }
+}
+
+.list-pagination {
+  display: block;
+  margin-top: var(--space-5);
+}
+
+.num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+@media (max-width: 767.98px) {
+  .num {
+    text-align: left;
+  }
+
+  .row-actions {
+    justify-content: flex-start;
+  }
+}

@@ -75,7 +75,7 @@
               <td class="data-table__actions">
                 <div class="order-actions">
                   @for (kind of actionsFor(order); track kind) {
-                    <button type="button" class="btn" [class.btn--primary]="kind === 'approve'" [class.btn--reject]="kind === 'reject'"
+                    <button type="button" class="btn" [class.btn--primary]="kind === 'approve'" [class.btn--danger-outline]="kind === 'reject'"
                       (click)="open(kind, order)">{{ kind === 'reject' ? 'Reject' : kind === 'approve' ? 'Approve' : label(kind) }}</button>
                   }
                 </div>

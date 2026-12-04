@@ -1,0 +1,20 @@
+@use '../shared/admin-table';
+
+.search {
+  position: relative;
+
+  .input {
+    padding-right: var(--space-7);
+  }
+
+  &__clear {
+    position: absolute;
+    top: 50%;
+    right: var(--space-2);
+    transform: translateY(-50%);
+  }
+}
+
+.tabs {
+  flex-wrap: wrap;
+}

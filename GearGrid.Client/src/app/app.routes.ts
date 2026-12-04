@@ -1,8 +1,6 @@
 import { Routes } from '@angular/router';
 import { guestGuard, roleGuard } from './core/auth/auth.guards';
 
-const placeholder = () => import('./pages/placeholder/placeholder').then((m) => m.Placeholder);
-
 export const routes: Routes = [
   {
     path: '',
@@ -22,7 +20,6 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/auth/register/register').then((m) => m.Register),
   },
 
-  // Placeholders until each feature checkpoint replaces them; the guards are already final.
   {
     path: 'browse',
     title: 'Browse equipment · GearGrid',
@@ -85,10 +82,38 @@ export const routes: Routes = [
   },
   {
     path: 'admin',
-    title: 'Admin · GearGrid',
     canActivate: [roleGuard('Admin')],
-    loadComponent: placeholder,
-    data: { eyebrow: 'Admin', heading: 'Platform admin', note: 'Stats, categories, users, companies and orders.' },
+    loadComponent: () => import('./pages/admin/admin-shell').then((m) => m.AdminShell),
+    children: [
+      {
+        path: '',
+        title: 'Admin overview · GearGrid',
+        loadComponent: () => import('./pages/admin/overview/admin-overview').then((m) => m.AdminOverview),
+      },
+      {
+        // ?status=approved|rejected|all (default pending) &page=n
+        path: 'companies',
+        title: 'Companies · Admin · GearGrid',
+        loadComponent: () => import('./pages/admin/companies/admin-companies').then((m) => m.AdminCompanies),
+      },
+      {
+        path: 'categories',
+        title: 'Categories · Admin · GearGrid',
+        loadComponent: () => import('./pages/admin/categories/admin-categories').then((m) => m.AdminCategories),
+      },
+      {
+        // ?q=search&role=renter|provider|admin&page=n
+        path: 'users',
+        title: 'Users · Admin · GearGrid',
+        loadComponent: () => import('./pages/admin/users/admin-users').then((m) => m.AdminUsers),
+      },
+      {
+        // ?status=pending|approved|active|completed|rejected|cancelled|expired&page=n
+        path: 'orders',
+        title: 'Orders · Admin · GearGrid',
+        loadComponent: () => import('./pages/admin/orders/admin-orders').then((m) => m.AdminOrders),
+      },
+    ],
   },
 
   { path: '**', redirectTo: '' },

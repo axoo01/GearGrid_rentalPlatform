@@ -1,0 +1,77 @@
+@let current = state();
+@let filters = query();
+<section class="container page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Admin</p>
+      <h1>Users</h1>
+      @if (current.status === 'ready') {
+        <p class="page-header__meta">{{ current.data.totalCount }} {{ current.data.totalCount === 1 ? 'user' : 'users' }}{{ filters.q || filters.role ? ' match' : '' }}</p>
+      }
+    </div>
+  </header>
+
+  <div class="filter-bar" role="search">
+    <div class="field">
+      <label class="field__label" for="user-search">Search</label>
+      <div class="search">
+        <input class="input" id="user-search" type="search" [formControl]="search" placeholder="Name or email" autocomplete="off" />
+        @if (filters.q) {
+          <button type="button" class="chip__remove search__clear" (click)="clearSearch()" aria-label="Clear search">✕</button>
+        }
+      </div>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Role">
+      <button type="button" role="tab" class="tabs__tab" [class.tabs__tab--active]="!filters.role"
+        [attr.aria-selected]="!filters.role" (click)="selectRole(null)">All</button>
+      @for (role of roles; track role) {
+        <button type="button" role="tab" class="tabs__tab" [class.tabs__tab--active]="filters.role === role"
+          [attr.aria-selected]="filters.role === role" (click)="selectRole(role)">{{ role }}</button>
+      }
+    </div>
+  </div>
+
+  @if (current.status === 'loading') {
+    <div class="skeleton" style="min-height: 320px" aria-busy="true" aria-label="Loading users"></div>
+  } @else if (current.status === 'error') {
+    <div class="state glass" role="alert">
+      <h2>We couldn't load users</h2>
+      <p>{{ current.message }}</p>
+      <button type="button" class="btn btn--primary" (click)="retry()">Try again</button>
+    </div>
+  } @else if (current.data.items.length === 0) {
+    <div class="state glass">
+      <h2>No users found</h2>
+      <p>{{ filters.q ? 'No name or email contains “' + filters.q + '”.' : 'No users have this role yet.' }}</p>
+    </div>
+  } @else {
+    <div class="table-wrap glass">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col">Email</th>
+            <th scope="col">Phone</th>
+            <th scope="col">ID / passport</th>
+            <th scope="col">Role</th>
+            <th scope="col">Joined</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (user of current.data.items; track user.userId) {
+            <tr>
+              <td data-label="Name"><span class="data-table__primary">{{ user.fullName }}</span></td>
+              <td data-label="Email"><a class="link" [href]="'mailto:' + user.email">{{ user.email }}</a></td>
+              <td data-label="Phone">{{ user.phoneNumber }}</td>
+              <td data-label="ID / passport">{{ user.nationalIdOrPassport || '–' }}</td>
+              <td data-label="Role"><span class="pill" [class.pill--accent]="user.role === 'Admin'">{{ user.role }}</span></td>
+              <td data-label="Joined">{{ formatTimestamp(user.createdAt) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pagination class="list-pagination" [page]="current.data.page" [pageSize]="current.data.pageSize"
+      [totalCount]="current.data.totalCount" [totalPages]="current.data.totalPages" (pageChange)="goToPage($event)" />
+  }
+</section>

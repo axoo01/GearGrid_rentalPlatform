@@ -1,0 +1,93 @@
+@let totals = stats();
+@let pending = queue();
+<section class="container page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Admin</p>
+      <h1>Platform overview</h1>
+    </div>
+  </header>
+
+  @if (notice(); as message) {
+    <p class="notice glass" role="status">
+      {{ message }}
+      <button type="button" class="chip__remove" (click)="notice.set(null)" aria-label="Dismiss">✕</button>
+    </p>
+  }
+
+  @if (totals.status === 'error') {
+    <div class="state glass" role="alert">
+      <h2>We couldn't load the platform totals</h2>
+      <p>{{ totals.message }}</p>
+      <button type="button" class="btn btn--primary" (click)="retry()">Try again</button>
+    </div>
+  } @else {
+    <div class="tiles" [attr.aria-busy]="totals.status === 'loading'">
+      <a class="tile glass" routerLink="/admin/users">
+        <span class="tile__label">Users</span>
+        <strong>{{ totals.status === 'ready' ? totals.data.userCount : '–' }}</strong>
+        <span class="tile__meta">Renters, providers and admins</span>
+      </a>
+      <a class="tile glass" routerLink="/admin/companies" [queryParams]="{ status: 'all' }">
+        <span class="tile__label">Companies</span>
+        <strong>{{ totals.status === 'ready' ? totals.data.companyCount : '–' }}</strong>
+        <span class="tile__meta">{{ pendingCount() !== null ? pendingCount() + ' awaiting review' : 'Provider profiles' }}</span>
+      </a>
+      <div class="tile glass">
+        <span class="tile__label">Equipment listed</span>
+        <strong>{{ totals.status === 'ready' ? totals.data.equipmentCount : '–' }}</strong>
+        <span class="tile__meta">Across all providers</span>
+      </div>
+      <a class="tile glass" routerLink="/admin/orders">
+        <span class="tile__label">Orders</span>
+        <strong>{{ totals.status === 'ready' ? totals.data.orderCount : '–' }}</strong>
+        <span class="tile__meta">All time, every status</span>
+      </a>
+    </div>
+  }
+
+  <section class="section" aria-labelledby="queue-title">
+    <div class="section__head">
+      <h2 id="queue-title">Companies awaiting approval</h2>
+      @if (pendingCount()) {
+        <a class="link" routerLink="/admin/companies">View all {{ pendingCount() }}</a>
+      }
+    </div>
+
+    @if (pending.status === 'loading') {
+      <div class="skeleton" style="min-height: 160px" aria-busy="true" aria-label="Loading approval queue"></div>
+    } @else if (pending.status === 'error') {
+      <div class="state glass" role="alert">
+        <p>{{ pending.message }}</p>
+        <button type="button" class="btn" (click)="retry()">Try again</button>
+      </div>
+    } @else if (companies().length === 0) {
+      <div class="state glass">
+        <h3>All caught up</h3>
+        <p>New provider profiles appear here for review.</p>
+      </div>
+    } @else {
+      <ul class="queue" role="list">
+        @for (company of companies(); track company.companyId) {
+          <li class="queue__item glass">
+            <div class="queue__main">
+              <strong>{{ company.companyName }}</strong>
+              <span class="queue__meta">{{ company.ownerName }} · {{ company.city }} · Reg. {{ company.registrationNumber }}</span>
+              <span class="queue__meta">Submitted {{ formatTimestamp(company.createdAt) }}</span>
+            </div>
+            @if (company.verificationStatus === 'Pending') {
+              <div class="header-actions">
+                <button type="button" class="btn btn--primary" (click)="open('approve', company)">Approve</button>
+                <button type="button" class="btn btn--danger-outline" (click)="open('reject', company)">Reject</button>
+              </div>
+            } @else {
+              <app-status-badge [status]="company.verificationStatus" />
+            }
+          </li>
+        }
+      </ul>
+    }
+  </section>
+</section>
+
+<app-company-review-dialog [review]="review()" (reviewed)="onReviewed($event)" (closed)="review.set(null)" />

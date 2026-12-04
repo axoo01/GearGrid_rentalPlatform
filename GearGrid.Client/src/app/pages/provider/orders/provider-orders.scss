@@ -1,13 +1,3 @@
-.notice {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
-  padding: var(--space-3) var(--space-4);
-  font-size: var(--fs-sm);
-}
-
 .note {
   max-width: 220px;
   margin-top: var(--space-1);
@@ -24,15 +14,6 @@
 
   .btn {
     min-height: 36px;
-  }
-}
-
-.btn--reject {
-  border-color: var(--danger);
-  color: var(--danger);
-
-  &:hover {
-    background: var(--danger-bg);
   }
 }
 

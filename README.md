@@ -35,7 +35,16 @@ GearGrid is a multi-provider equipment and event-essentials rental platform conn
 
 5. Press **F5** to build and run the API. In Development, Swagger UI is available at `/swagger`.
 
-On startup, `DbInitializer` applies pending migrations and seeds the default equipment categories and admin account if they are not already present. Development equipment mock data is added only in Development when the equipment table is empty.
+On startup, `DbInitializer` applies pending migrations and seeds the default equipment categories and admin account if they are not already present. In Development, `DevDataSeeder` also adds any missing demo data (it never removes or duplicates anything):
+
+| Account | Password | What it has |
+|---|---|---|
+| `admin@geargrid.com` | `Admin@123` | Admin |
+| `demo.events@geargrid.local` | `DemoProvider@123` | Approved provider `[MOCK] Kigali Event Gear` (PA system, tent, stage) |
+| `demo.production@geargrid.local` | `DemoProvider@123` | Approved provider `[MOCK] Stage & Power Rentals` (generator, projector) |
+| `renter.test@geargrid.local` | `Renter@123` | Renter with no bookings |
+
+Mock equipment names end in ` M`, their descriptions say they are mock data, and their images are tracked in `GearGrid.Api/wwwroot/images/equipment/mock-*`.
 
 ## API Endpoint Groups
 

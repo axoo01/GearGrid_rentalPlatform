@@ -47,7 +47,7 @@ describe('EquipmentService', () => {
   });
 
   it('resolves API image paths against the API origin', () => {
-    expect(service.imageSrc('/images/equipment/mock-stage.svg')).toBe('http://localhost:5249/images/equipment/mock-stage.svg');
+    expect(service.imageSrc('/images/equipment/mock-stage.jpg')).toBe('http://localhost:5249/images/equipment/mock-stage.jpg');
     expect(service.imageSrc('https://cdn.example/x.png')).toBe('https://cdn.example/x.png');
     expect(service.imageSrc(null)).toBeNull();
   });

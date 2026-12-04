@@ -21,7 +21,7 @@ This document is the team’s source of truth for GearGrid’s application struc
 
 - `GearGrid.Api/`: Pure ASP.NET Core Web API project containing domain models, EF Core data access and migrations, services, configuration, controllers, and static equipment images.
 - `GearGrid.Api/Models/`: Six domain entities — `User`, `Company`, `Category`, `Equipment`, `RentalOrder`, and `RentalAgreement`.
-- `GearGrid.Api/Data/`: `ApplicationDbContext.cs` defines the EF Core model; `DbInitializer.cs` applies migrations and seeds default categories and an Admin user on startup. `DevDataSeeder.cs` adds clearly labeled mock provider listings only in Development when no equipment exists.
+- `GearGrid.Api/Data/`: `ApplicationDbContext.cs` defines the EF Core model; `DbInitializer.cs` applies migrations and seeds default categories and an Admin user on startup. `DevDataSeeder.cs` runs on every Development start and adds whatever is missing: a test renter, two approved mock providers and five mock listings (names end in ` M`). Listings are matched by asset code and keep their name, description and image in sync with the seeder; other edits are kept.
 - `GearGrid.Api/Services/`: Business logic and shared helpers. `BookingService` owns pricing, availability, order references, booking creation and stale-order expiry; `OrderStatuses` holds the order status constants.
 - `GearGrid.Api/Controllers/`: API endpoint groups `auth`, `equipment`, `bookings`, `provider`, `admin`. All derive from `ApiControllerBase` (ProblemDetails helpers, `CurrentUserId()`, filter normalization).
 - `GearGrid.Api/DTOs/`: Explicit request and response contracts, grouped by feature. `DTOs/Common/PagedResult.cs` holds the shared paging contract.

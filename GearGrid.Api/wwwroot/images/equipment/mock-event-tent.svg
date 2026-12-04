@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" role="img" aria-labelledby="title">
-  <title id="title">Mock event tent</title>
-  <defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#242947"/><stop offset="1" stop-color="#725c86"/></linearGradient></defs>
-  <rect width="800" height="520" fill="url(#bg)"/><circle cx="400" cy="230" r="175" fill="#f5d6a5" opacity=".12"/>
-  <path d="M150 360 400 105 650 360Z" fill="#e9edf4" opacity=".92"/><path d="M400 105 650 360H400Z" fill="#b7d4e5"/><path d="M195 360h410l-45 82H240Z" fill="#34445b"/>
-  <path d="M400 115v327M180 360h440" stroke="#243449" stroke-width="9"/><text x="400" y="490" text-anchor="middle" fill="#f3f6fc" font-family="Arial,sans-serif" font-size="26" letter-spacing="5">MOCK EQUIPMENT</text>
-</svg>

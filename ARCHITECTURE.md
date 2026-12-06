@@ -9,7 +9,7 @@ This document is the team’s source of truth for GearGrid’s application struc
 - SQL Server database: `GearGridDB`.
 - JWT-based authentication is the API's default authentication scheme.
 - Angular 22 standalone frontend (`GearGrid.Client`, zoneless, signals, SCSS, Vitest) served at `http://localhost:4200`; the API runs at `http://localhost:5249` (`http` launch profile).
-- NuGet warnings `NU1902;NU1903` are suppressed in `GearGrid.Api/GearGrid.Api.csproj`.
+- NuGet vulnerability warnings are not suppressed: when one appears, update or pin the package in `GearGrid.Api/GearGrid.Api.csproj`.
 
 ## Branch Baseline
 
@@ -21,7 +21,7 @@ This document is the team’s source of truth for GearGrid’s application struc
 
 - `GearGrid.Api/`: Pure ASP.NET Core Web API project containing domain models, EF Core data access and migrations, services, configuration, controllers, and static equipment images.
 - `GearGrid.Api/Models/`: Six domain entities — `User`, `Company`, `Category`, `Equipment`, `RentalOrder`, and `RentalAgreement`.
-- `GearGrid.Api/Data/`: `ApplicationDbContext.cs` defines the EF Core model; `DbInitializer.cs` applies migrations and seeds default categories and an Admin user on startup. `DevDataSeeder.cs` runs on every Development start and adds whatever is missing: a test renter, two approved mock providers and six mock listings (company and listing names end in ` M`). Listings are matched by asset code and keep their name, description and image in sync with the seeder (mock company names and default terms too); other edits are kept.
+- `GearGrid.Api/Data/`: `ApplicationDbContext.cs` defines the EF Core model; `DbInitializer.cs` applies migrations and seeds default categories and an Admin user on startup. `DemoDataSeeder.cs` runs on every Development start (elsewhere only when `Seed:DemoPassword` is set, which then is the password of every demo account) and adds whatever is missing: a test renter, two approved mock providers and six mock listings (company and listing names end in ` M`). Listings are matched by asset code and keep their name, description and image in sync with the seeder (mock company names and default terms too); other edits are kept.
 - `GearGrid.Api/Services/`: Business logic and shared helpers. `BookingService` owns pricing, availability, order references, booking creation and stale-order expiry; `OrderStatuses` holds the order status constants.
 - `GearGrid.Api/Controllers/`: API endpoint groups `auth`, `equipment`, `bookings`, `provider`, `admin`. All derive from `ApiControllerBase` (ProblemDetails helpers, `CurrentUserId()`, filter normalization).
 - `GearGrid.Api/DTOs/`: Explicit request and response contracts, grouped by feature. `DTOs/Common/PagedResult.cs` holds the shared paging contract.
@@ -162,12 +162,13 @@ Paginated endpoints accept `page` (default 1) and `pageSize` (default 12) and re
 ### Hardening
 
 - **CORS:** only the origins in `Cors:AllowedOrigins` may call the API from a browser (Development: `http://localhost:4200` in `appsettings.Development.json`). The API refuses to start without it, and `*` is rejected. Methods: GET/POST/PUT/DELETE; headers: `Authorization`, `Content-Type`; no credentials (the JWT travels in the Authorization header, not a cookie). Call the API on `http://localhost:5249`; under the `https` launch profile, `UseHttpsRedirection` would redirect HTTP calls, which breaks CORS preflight.
-- **Security headers** (`Services/SecurityHeaders.cs`) on every response: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, and `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` (Swagger UI gets a relaxed policy in Development). HSTS outside Development. No `Server` header.
+- **Security headers** (`Services/SecurityHeaders.cs`) on every response: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, and `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` (Swagger UI gets a relaxed policy in Development). HSTS outside Development. Kestrel sends no `Server` header (IIS adds its own).
+- **One address in production** (`Services/ClientApp.cs`): when the Angular build is in `wwwroot`, the API serves it and returns `index.html` for page addresses such as `/browse`; `/api`, `/images` and missing files still return 404. That page's CSP allows only the site's own scripts, so no inline scripts in `index.html` (the theme script is `public/theme-init.js`). See [DEPLOYMENT.md](DEPLOYMENT.md).
 - **Uploads:** equipment images are checked by content (`Services/ImageSignature.cs`: JPEG, PNG or WebP magic bytes), not by file name, max 2 MB, and saved under a random name with the extension of the real content.
 - **Audit trail:** `Services/Auth/SecurityEvents.cs` writes every security event to the `GearGrid.Security` log category with a fixed event id and the client IP: 1000 registered, 1001 signed in, 1002 unknown account, 1003 wrong password, 1004 wrong MFA code, 1005 locked, 1006 attempt while locked, 1010–1014 MFA on/off/recovery code used/codes replaced/admin reset, 1020 session rejected, 1021 access denied (403), 1022 rate limited, 1030 upload rejected, 1040 company approved/rejected. Passwords, codes, secrets and tokens are never logged.
 - **Sessions:** JWTs last 2 hours (`Jwt:ExpireMinutes`). The client signs out when one expires. Every request re-checks the security stamp, so sessions can also be ended early (MFA changes, admin reset).
-- **Production API address (client):** the Angular build reads `/config.json` at startup (`{ "apiBaseUrl": "https://…/api" }`, see `GearGrid.Client/config.example.json`), so the same build deploys anywhere. Without the file it falls back to `environment.apiBaseUrl`.
-- **Production settings to provide:** `Jwt:Key`, `ConnectionStrings:DefaultConnection`, `Cors:AllowedOrigins`, `Seed:AdminPassword` (first start), `DataProtection:KeysPath`, and `AllowedHosts` (the API's host name instead of `*`).
+- **Production API address (client):** the Angular build reads `/config.json` at startup (`{ "apiBaseUrl": "https://…/api" }`, see `GearGrid.Client/config.example.json`), so the same build deploys anywhere. Without an address there it uses `environment.apiBaseUrl`: `/api` on the site's own address in production.
+- **Production settings to provide:** `Jwt:Key`, `ConnectionStrings:DefaultConnection`, `Cors:AllowedOrigins`, `Seed:AdminPassword` (first start), `Seed:DemoPassword` (optional demo data), and `AllowedHosts` (the API's host name instead of `*`). `DataProtection:KeysPath` is `App_Data/keys` in Production; keep that folder across deployments.
 
 ## Database & EF Core Conventions
 

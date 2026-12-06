@@ -185,6 +185,34 @@ namespace GearGrid.Migrations
                     b.ToTable("Equipment");
                 });
 
+            modelBuilder.Entity("GearGrid.Models.RecoveryCode", b =>
+                {
+                    b.Property<int>("RecoveryCodeId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("RecoveryCodeId"));
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("UsedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("RecoveryCodeId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("RecoveryCodes");
+                });
+
             modelBuilder.Entity("GearGrid.Models.RentalAgreement", b =>
                 {
                     b.Property<int>("AgreementId")
@@ -298,10 +326,16 @@ namespace GearGrid.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<int>("FailedLoginCount")
+                        .HasColumnType("int");
+
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("LockoutEndUtc")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("NationalIdOrPassport")
                         .HasMaxLength(50)
@@ -319,6 +353,23 @@ namespace GearGrid.Migrations
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("SecurityStamp")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
+                        .HasDefaultValueSql("CONVERT(nvarchar(64), REPLACE(CONVERT(nvarchar(36), NEWID()), '-', ''))");
+
+                    b.Property<long?>("TotpLastUsedTimeStep")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("TotpSecretProtected")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<bool>("TwoFactorEnabled")
+                        .HasColumnType("bit");
 
                     b.HasKey("UserId");
 
@@ -363,6 +414,17 @@ namespace GearGrid.Migrations
                     b.Navigation("Category");
 
                     b.Navigation("Company");
+                });
+
+            modelBuilder.Entity("GearGrid.Models.RecoveryCode", b =>
+                {
+                    b.HasOne("GearGrid.Models.User", "User")
+                        .WithMany("RecoveryCodes")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("GearGrid.Models.RentalAgreement", b =>
@@ -428,6 +490,8 @@ namespace GearGrid.Migrations
             modelBuilder.Entity("GearGrid.Models.User", b =>
                 {
                     b.Navigation("Company");
+
+                    b.Navigation("RecoveryCodes");
 
                     b.Navigation("RentalOrders");
                 });

@@ -17,6 +17,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<Equipment> Equipment => Set<Equipment>();
     public DbSet<RentalOrder> RentalOrders => Set<RentalOrder>();
     public DbSet<RentalAgreement> RentalAgreements => Set<RentalAgreement>();
+    public DbSet<RecoveryCode> RecoveryCodes => Set<RecoveryCode>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -29,6 +30,17 @@ public class ApplicationDbContext : DbContext
         modelBuilder.Entity<RentalOrder>()
             .HasIndex(order => order.OrderReference)
             .IsUnique();
+
+        // Existing rows get their own random stamp when the column is added.
+        modelBuilder.Entity<User>()
+            .Property(user => user.SecurityStamp)
+            .HasDefaultValueSql("CONVERT(nvarchar(64), REPLACE(CONVERT(nvarchar(36), NEWID()), '-', ''))");
+
+        modelBuilder.Entity<RecoveryCode>()
+            .HasOne(code => code.User)
+            .WithMany(user => user.RecoveryCodes)
+            .HasForeignKey(code => code.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
 
         modelBuilder.Entity<Company>()
             .HasOne(company => company.Owner)
@@ -77,6 +89,9 @@ public class ApplicationDbContext : DbContext
             value => value.HasValue ? DateTime.SpecifyKind(value.Value, DateTimeKind.Utc) : value);
 
         modelBuilder.Entity<User>().Property(user => user.CreatedAt).HasConversion(utc);
+        modelBuilder.Entity<User>().Property(user => user.LockoutEndUtc).HasConversion(nullableUtc);
+        modelBuilder.Entity<RecoveryCode>().Property(code => code.CreatedAt).HasConversion(utc);
+        modelBuilder.Entity<RecoveryCode>().Property(code => code.UsedAt).HasConversion(nullableUtc);
         modelBuilder.Entity<Company>().Property(company => company.CreatedAt).HasConversion(utc);
         modelBuilder.Entity<Company>().Property(company => company.VerifiedAt).HasConversion(nullableUtc);
         modelBuilder.Entity<RentalOrder>().Property(order => order.CreatedAt).HasConversion(utc);

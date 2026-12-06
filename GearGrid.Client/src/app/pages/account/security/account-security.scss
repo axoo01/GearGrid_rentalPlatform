@@ -1,0 +1,105 @@
+.security {
+  max-width: 720px;
+}
+
+.security__skeleton {
+  min-height: 240px;
+}
+
+.card {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+
+  &__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-4);
+
+    h2 {
+      font-size: var(--fs-lg);
+    }
+  }
+
+  &__lede {
+    margin-top: var(--space-1);
+    color: var(--text-secondary);
+    font-size: var(--fs-sm);
+  }
+
+  &__panel {
+    display: grid;
+    gap: var(--space-3);
+    max-width: 440px;
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--glass-border);
+  }
+
+  .alert {
+    margin: 0;
+  }
+}
+
+/* On/Off: the dot carries the meaning, the label stays readable */
+.status {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 2px var(--space-3);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-pill);
+  background: var(--status-cancelled-bg);
+  color: var(--text-primary);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+
+  &::before {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--status-cancelled);
+    content: '';
+  }
+
+  &--on {
+    background: var(--status-approved-bg);
+
+    &::before {
+      background: var(--status-approved);
+    }
+  }
+}
+
+.facts {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+
+  div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    font-size: var(--fs-sm);
+  }
+
+  dt {
+    min-width: 160px;
+    color: var(--text-tertiary);
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.notice {
+  border-radius: var(--radius-md);
+}
+
+.otp-input {
+  font-family: var(--font-mono);
+  letter-spacing: 0.2em;
+}

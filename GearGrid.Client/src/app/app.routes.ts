@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { guestGuard, roleGuard } from './core/auth/auth.guards';
+import { authGuard, guestGuard, roleGuard } from './core/auth/auth.guards';
 import { authMatcher, authTitle } from './pages/auth/auth-routing';
 
 export const routes: Routes = [
@@ -110,6 +110,13 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/admin/orders/admin-orders').then((m) => m.AdminOrders),
       },
     ],
+  },
+
+  {
+    path: 'account/security',
+    title: 'Security · GearGrid',
+    canActivate: [authGuard],
+    loadComponent: () => import('./pages/account/security/account-security').then((m) => m.AccountSecurity),
   },
 
   { path: '**', redirectTo: '' },

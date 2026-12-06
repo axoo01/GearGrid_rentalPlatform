@@ -1,6 +1,6 @@
-// Production build settings (`ng build`). The deployed API address normally comes from /config.json at runtime
-// (see core/config/api.config.ts); this value is only the fallback when that file is missing.
+// Production build settings (`ng build`). "/api" means the API is on the same address as this app. When it is
+// hosted elsewhere, put its address in /config.json (see core/config/api.config.ts).
 export const environment = {
   production: true,
-  apiBaseUrl: 'http://localhost:5249/api',
+  apiBaseUrl: '/api',
 };

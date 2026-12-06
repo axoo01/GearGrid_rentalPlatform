@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { API_BASE_URL, API_ORIGIN, RUNTIME_CONFIG, loadRuntimeConfig } from './api.config';
+import { API_BASE_URL, API_ORIGIN, RUNTIME_CONFIG, loadRuntimeConfig, resolveApiBaseUrl } from './api.config';
 
 function fakeFetch(status: number, body: unknown): typeof fetch {
   return (async () => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status })) as typeof fetch;
@@ -17,6 +17,10 @@ describe('runtime API configuration', () => {
     });
     expect(TestBed.inject(API_BASE_URL)).toBe('https://api.geargrid.example/api');
     expect(TestBed.inject(API_ORIGIN)).toBe('https://api.geargrid.example');
+  });
+
+  it('turns the production setting /api into an address on the site itself', () => {
+    expect(resolveApiBaseUrl('/api', 'https://geargrid.example')).toBe('https://geargrid.example/api');
   });
 
   it('reads config.json and ignores a missing, broken or unsafe file', async () => {

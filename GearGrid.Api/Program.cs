@@ -145,7 +145,8 @@ var dataProtection = builder.Services.AddDataProtection().SetApplicationName("Ge
 var keysPath = builder.Configuration["DataProtection:KeysPath"];
 if (!string.IsNullOrWhiteSpace(keysPath))
 {
-    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+    // A relative path is inside the app's folder.
+    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(builder.Environment.ContentRootPath, keysPath)));
 }
 
 var authRequestsPerMinute = builder.Configuration.GetValue<int?>($"{AuthSecurityOptions.SectionName}:AuthRequestsPerMinute") ?? 10;
@@ -189,9 +190,16 @@ await using (var scope = app.Services.CreateAsyncScope())
     await DbInitializer.SeedAsync(context, adminPassword, app.Logger);
 }
 
+// Demo providers, listings and a renter. Development uses the passwords in the README; a hosted demo gets them only
+// when Seed:DemoPassword is set, and then every demo account uses that private password.
+var demoPassword = builder.Configuration["Seed:DemoPassword"];
 if (app.Environment.IsDevelopment())
 {
-    await DevDataSeeder.SeedAsync(app.Services);
+    await DemoDataSeeder.SeedAsync(app.Services);
+}
+else if (!string.IsNullOrWhiteSpace(demoPassword))
+{
+    await DemoDataSeeder.SeedAsync(app.Services, demoPassword);
 }
 
 // Configure the HTTP request pipeline.
@@ -219,7 +227,18 @@ app.UseHttpsRedirection();
 
 app.UseRouting();
 app.UseCors("AllowAngularClient");
-app.UseStaticFiles();
+app.UseClientApp();
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = file =>
+    {
+        // index.html names the current build's files, so browsers must re-check it after every deployment.
+        if (file.Context.Request.Path == ClientApp.IndexPath)
+        {
+            file.Context.Response.Headers.CacheControl = "no-cache";
+        }
+    }
+});
 app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();

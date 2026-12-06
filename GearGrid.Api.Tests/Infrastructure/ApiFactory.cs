@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 
 namespace GearGrid.Api.Tests.Infrastructure;
@@ -48,13 +49,20 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Jwt:Key", "integration-tests-signing-key-not-a-real-secret-0123456789");
         builder.UseSetting("Seed:AdminPassword", AdminPassword);
         builder.UseSetting("AuthSecurity:AuthRequestsPerMinute", AuthRequestsPerMinute.ToString());
+        builder.UseSetting("Cors:AllowedOrigins:0", AllowedOrigin);
 
+        builder.ConfigureLogging(logging => logging.AddProvider(SecurityLog));
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Time);
         });
     }
+
+    public const string AllowedOrigin = "http://localhost:4200";
+
+    /// <summary>Everything written to the "GearGrid.Security" log category during the tests.</summary>
+    public SecurityLogCapture SecurityLog { get; } = new();
 
     public Task InitializeAsync()
     {

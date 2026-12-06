@@ -30,7 +30,7 @@ public sealed class AuthController : ApiControllerBase
     private readonly RecoveryCodeService _recoveryCodes;
     private readonly LoginGuard _guard;
     private readonly AuthSecurityOptions _options;
-    private readonly ILogger<AuthController> _logger;
+    private readonly SecurityEvents _security;
     private readonly PasswordHasher<User> _passwordHasher = new();
 
     public AuthController(
@@ -40,7 +40,7 @@ public sealed class AuthController : ApiControllerBase
         RecoveryCodeService recoveryCodes,
         LoginGuard guard,
         IOptions<AuthSecurityOptions> options,
-        ILogger<AuthController> logger)
+        SecurityEvents security)
     {
         _context = context;
         _tokens = tokens;
@@ -48,7 +48,7 @@ public sealed class AuthController : ApiControllerBase
         _recoveryCodes = recoveryCodes;
         _guard = guard;
         _options = options.Value;
-        _logger = logger;
+        _security = security;
     }
 
     /// <summary>
@@ -90,7 +90,14 @@ public sealed class AuthController : ApiControllerBase
             return ConflictProblem("An account with this email already exists.");
         }
 
-        return CreatedAtAction(nameof(Me), null, NextStepAfterPassword(user));
+        _security.Registered(user.UserId, user.Role);
+        var next = NextStepAfterPassword(user);
+        if (next.Status == LoginStatus.Authenticated)
+        {
+            _security.SignedIn(user.UserId, AuthConstants.PasswordMethod);
+        }
+
+        return CreatedAtAction(nameof(Me), null, next);
     }
 
     /// <summary>
@@ -111,12 +118,14 @@ public sealed class AuthController : ApiControllerBase
 
         if (user is null)
         {
+            _security.UnknownAccount();
             return UnauthorizedProblem(InvalidCredentials);
         }
 
         // Checked before the password, so a locked account can't be used to keep guessing.
         if (_guard.LockedMinutesLeft(user) is { } minutesLeft)
         {
+            _security.LockedAttempt(user.UserId);
             return LockedProblem(minutesLeft);
         }
 
@@ -124,14 +133,21 @@ public sealed class AuthController : ApiControllerBase
         {
             var locked = _guard.RegisterFailure(user);
             await _context.SaveChangesAsync(cancellationToken);
-            _logger.LogWarning("Failed password for user {UserId}{Locked}", user.UserId, locked ? "; account locked" : "");
-            return locked ? LockedProblem(_options.LockoutMinutes) : UnauthorizedProblem(InvalidCredentials);
+            _security.WrongPassword(user.UserId);
+            if (locked)
+            {
+                _security.AccountLocked(user.UserId, _options.LockoutMinutes);
+                return LockedProblem(_options.LockoutMinutes);
+            }
+
+            return UnauthorizedProblem(InvalidCredentials);
         }
 
         var next = NextStepAfterPassword(user);
         if (next.Status == LoginStatus.Authenticated)
         {
             _guard.RegisterSuccess(user);
+            _security.SignedIn(user.UserId, AuthConstants.PasswordMethod);
         }
 
         // MFA steps keep the failure count: wrong codes after a right password still count towards lockout.
@@ -162,6 +178,7 @@ public sealed class AuthController : ApiControllerBase
 
         if (_guard.LockedMinutesLeft(user) is { } minutesLeft)
         {
+            _security.LockedAttempt(user.UserId);
             return LockedProblem(minutesLeft);
         }
 
@@ -189,10 +206,10 @@ public sealed class AuthController : ApiControllerBase
         {
             var locked = _guard.RegisterFailure(user);
             await _context.SaveChangesAsync(cancellationToken);
-            _logger.LogWarning("Failed MFA {Method} for user {UserId}{Locked}",
-                usingRecoveryCode ? "recovery code" : "code", user.UserId, locked ? "; account locked" : "");
+            _security.WrongMfaCode(user.UserId, usingRecoveryCode ? "recovery code" : "authenticator code");
             if (locked)
             {
+                _security.AccountLocked(user.UserId, _options.LockoutMinutes);
                 return LockedProblem(_options.LockoutMinutes);
             }
 
@@ -205,9 +222,10 @@ public sealed class AuthController : ApiControllerBase
         await _context.SaveChangesAsync(cancellationToken);
         if (usingRecoveryCode)
         {
-            _logger.LogInformation("User {UserId} signed in with a recovery code", user.UserId);
+            _security.RecoveryCodeUsed(user.UserId);
         }
 
+        _security.SignedIn(user.UserId, usingRecoveryCode ? "password + recovery code" : "password + authenticator code");
         return Ok(_tokens.Authenticated(user, AuthConstants.MfaMethod));
     }
 
@@ -286,9 +304,14 @@ public sealed class AuthController : ApiControllerBase
         {
             var locked = _guard.RegisterFailure(user);
             await _context.SaveChangesAsync(cancellationToken);
-            return locked
-                ? LockedProblem(_options.LockoutMinutes)
-                : FieldProblem("code", "That code doesn't match. Check the app shows GearGrid and enter the current code.");
+            _security.WrongMfaCode(user.UserId, "setup code");
+            if (locked)
+            {
+                _security.AccountLocked(user.UserId, _options.LockoutMinutes);
+                return LockedProblem(_options.LockoutMinutes);
+            }
+
+            return FieldProblem("code", "That code doesn't match. Check the app shows GearGrid and enter the current code.");
         }
 
         user.TwoFactorEnabled = true;
@@ -297,7 +320,7 @@ public sealed class AuthController : ApiControllerBase
         _guard.RegisterSuccess(user);
         var codes = await _recoveryCodes.ReplaceCodesAsync(user, cancellationToken);
         await _context.SaveChangesAsync(cancellationToken);
-        _logger.LogInformation("User {UserId} turned on two-step verification", user.UserId);
+        _security.MfaEnabled(user.UserId);
 
         return Ok(new MfaEnabledResponse
         {
@@ -349,7 +372,7 @@ public sealed class AuthController : ApiControllerBase
         UserSecurity.ClearMfa(user);
         _context.RecoveryCodes.RemoveRange(_context.RecoveryCodes.Where(code => code.UserId == user.UserId));
         await _context.SaveChangesAsync(cancellationToken);
-        _logger.LogInformation("User {UserId} turned off two-step verification", user.UserId);
+        _security.MfaDisabled(user.UserId);
 
         return Ok(_tokens.CreateSession(user, AuthConstants.PasswordMethod));
     }
@@ -383,7 +406,7 @@ public sealed class AuthController : ApiControllerBase
         user.TotpLastUsedTimeStep = step;
         var codes = await _recoveryCodes.ReplaceCodesAsync(user, cancellationToken);
         await _context.SaveChangesAsync(cancellationToken);
-        _logger.LogInformation("User {UserId} replaced their recovery codes", user.UserId);
+        _security.RecoveryCodesReplaced(user.UserId);
 
         return Ok(new RecoveryCodesResponse { RecoveryCodes = codes });
     }

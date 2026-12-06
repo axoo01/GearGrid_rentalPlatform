@@ -70,11 +70,21 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
+// Browsers may only call the API from these origins (the Angular app). Set Cors:AllowedOrigins per environment;
+// the app sends the JWT in the Authorization header, not cookies, so credentials are not allowed.
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+if (allowedOrigins.Length == 0 || allowedOrigins.Any(origin => origin.Trim() == "*"))
+{
+    throw new InvalidOperationException("Configure Cors:AllowedOrigins with the Angular app's exact origin(s); '*' is not allowed.");
+}
+
 builder.Services.AddCors(options => options.AddPolicy("AllowAngularClient", policy =>
-    policy.WithOrigins("http://localhost:4200")
-        .AllowAnyHeader()
-        .AllowAnyMethod()
-        .AllowCredentials()));
+    policy.WithOrigins(allowedOrigins)
+        .WithMethods("GET", "POST", "PUT", "DELETE")
+        .WithHeaders("Authorization", "Content-Type")));
+
+// Don't advertise the server software.
+builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
 
 // Two JWT schemes signed with the same key but with different audiences:
 // - "Bearer": normal sessions, accepted by every protected endpoint;
@@ -125,6 +135,9 @@ builder.Services.AddScoped<AuthTokenService>();
 builder.Services.AddScoped<TotpService>();
 builder.Services.AddScoped<RecoveryCodeService>();
 builder.Services.AddScoped<LoginGuard>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<SecurityEvents>();
+builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationMiddlewareResultHandler, AuditingAuthorizationResultHandler>();
 
 // Data Protection encrypts the TOTP secrets. In production the key ring MUST be persisted (and shared between
 // instances), otherwise a redeploy loses the keys and every enrolled user is locked out of MFA.
@@ -150,6 +163,7 @@ builder.Services.AddRateLimiter(options =>
             }));
     options.OnRejected = async (context, cancellationToken) =>
     {
+        context.HttpContext.RequestServices.GetRequiredService<SecurityEvents>().RateLimited(context.HttpContext.Request.Path);
         context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
         await context.HttpContext.RequestServices.GetRequiredService<IProblemDetailsService>().WriteAsync(new ProblemDetailsContext
         {
@@ -194,6 +208,9 @@ else
     // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
+
+// Security headers on every response (see SecurityHeaders for what each one does).
+app.UseMiddleware<SecurityHeaders>();
 
 // Body-less error responses (401/403 from JWT auth, unmatched routes, 405) get a ProblemDetails body too.
 app.UseStatusCodePages();

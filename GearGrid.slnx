@@ -1,3 +1,4 @@
 <Solution>
+  <Project Path="GearGrid.Api.Tests/GearGrid.Api.Tests.csproj" />
   <Project Path="GearGrid.Api/GearGrid.Api.csproj" />
 </Solution>

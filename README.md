@@ -46,7 +46,7 @@ On startup, `DbInitializer` applies pending migrations and seeds the default equ
 
 Mock equipment names end in ` M`, their descriptions say they are mock data, and their images are tracked in `GearGrid.Api/wwwroot/images/equipment/mock-*`.
 
-**Two-step verification:** Admin and Provider accounts must use an authenticator app (Google Authenticator, Microsoft Authenticator, etc.). The first time you sign in as the admin or a demo provider you'll be asked to scan a QR code, enter the 6-digit code and save your recovery codes. After that, every sign-in asks for a code. If you lose access on a local database, an admin can reset it, or reset it in SQL by setting `TwoFactorEnabled = 0` and `TotpSecretProtected = NULL` for that user.
+**Two-step verification:** Admin and Provider accounts must use an authenticator app (Google Authenticator, Microsoft Authenticator, Authy, 1Password or any other TOTP app; it works offline). The first time you sign in as the admin or a demo provider you'll be asked to scan a QR code, enter the 6-digit code and save your recovery codes. After that, every sign-in asks for a code. If you lose access on a local database, an admin can reset it, or reset it in SQL by setting `TwoFactorEnabled = 0` and `TotpSecretProtected = NULL` for that user.
 
 ## Tests
 

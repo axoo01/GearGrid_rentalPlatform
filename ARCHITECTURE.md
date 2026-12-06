@@ -157,7 +157,17 @@ Paginated endpoints accept `page` (default 1) and `pageSize` (default 12) and re
 - **Passwords:** at least 8 characters.
 - **Admin seed:** the `Admin@123` demo password is only used in Development. Elsewhere set `Seed:AdminPassword`; without it no admin is created. Every admin must set up MFA at first sign-in.
 - **Clock:** tokens, codes and lockouts all use the injected `TimeProvider`, so tests can control time.
-- CORS allows `http://localhost:4200`. Call the API on `http://localhost:5249`; under the `https` launch profile, `UseHttpsRedirection` would redirect HTTP calls, which breaks CORS preflight.
+- **Authenticator apps and offline use:** codes are standard RFC 6238 TOTP (checked against the RFC test vectors in `TotpStandardTests`), so any authenticator app works: Google Authenticator, Microsoft Authenticator, Authy, 1Password, etc. The app computes codes on the phone from the shared secret and its clock, so it needs no internet or signal. The server's clock must be correct (NTP; cloud hosts do this), and codes from one 30-second step either side are accepted.
+
+### Hardening
+
+- **CORS:** only the origins in `Cors:AllowedOrigins` may call the API from a browser (Development: `http://localhost:4200` in `appsettings.Development.json`). The API refuses to start without it, and `*` is rejected. Methods: GET/POST/PUT/DELETE; headers: `Authorization`, `Content-Type`; no credentials (the JWT travels in the Authorization header, not a cookie). Call the API on `http://localhost:5249`; under the `https` launch profile, `UseHttpsRedirection` would redirect HTTP calls, which breaks CORS preflight.
+- **Security headers** (`Services/SecurityHeaders.cs`) on every response: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, and `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` (Swagger UI gets a relaxed policy in Development). HSTS outside Development. No `Server` header.
+- **Uploads:** equipment images are checked by content (`Services/ImageSignature.cs`: JPEG, PNG or WebP magic bytes), not by file name, max 2 MB, and saved under a random name with the extension of the real content.
+- **Audit trail:** `Services/Auth/SecurityEvents.cs` writes every security event to the `GearGrid.Security` log category with a fixed event id and the client IP: 1000 registered, 1001 signed in, 1002 unknown account, 1003 wrong password, 1004 wrong MFA code, 1005 locked, 1006 attempt while locked, 1010–1014 MFA on/off/recovery code used/codes replaced/admin reset, 1020 session rejected, 1021 access denied (403), 1022 rate limited, 1030 upload rejected, 1040 company approved/rejected. Passwords, codes, secrets and tokens are never logged.
+- **Sessions:** JWTs last 2 hours (`Jwt:ExpireMinutes`). The client signs out when one expires. Every request re-checks the security stamp, so sessions can also be ended early (MFA changes, admin reset).
+- **Production API address (client):** the Angular build reads `/config.json` at startup (`{ "apiBaseUrl": "https://…/api" }`, see `GearGrid.Client/config.example.json`), so the same build deploys anywhere. Without the file it falls back to `environment.apiBaseUrl`.
+- **Production settings to provide:** `Jwt:Key`, `ConnectionStrings:DefaultConnection`, `Cors:AllowedOrigins`, `Seed:AdminPassword` (first start), `DataProtection:KeysPath`, and `AllowedHosts` (the API's host name instead of `*`).
 
 ## Database & EF Core Conventions
 

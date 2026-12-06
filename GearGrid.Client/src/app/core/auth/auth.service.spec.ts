@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { authTokenInterceptor } from '../http/auth-token.interceptor';
-import { TEST_API, authResponse, seedSession } from '../../testing/auth-testing';
+import { TEST_API, seedSession, signedIn } from '../../testing/auth-testing';
 import { AuthService, isSafeReturnUrl } from './auth.service';
 
 describe('AuthService', () => {
@@ -35,12 +35,14 @@ describe('AuthService', () => {
   it('logs in, exposes signals and persists the session', () => {
     const auth = setup();
     let role: string | undefined;
-    auth.login({ email: 'aline@geargrid.test', password: 'secret1' }).subscribe((user) => (role = user.role));
+    auth
+      .login({ email: 'aline@geargrid.test', password: 'secret12' })
+      .subscribe((result) => (role = result.kind === 'signed-in' ? result.user.role : result.kind));
 
     const request = backend.expectOne(`${TEST_API}/auth/login`);
     expect(request.request.method).toBe('POST');
     expect(request.request.headers.has('Authorization')).toBe(false);
-    request.flush(authResponse('Provider'));
+    request.flush(signedIn('Provider', { twoFactorEnabled: true }));
 
     expect(role).toBe('Provider');
     expect(auth.isAuthenticated()).toBe(true);

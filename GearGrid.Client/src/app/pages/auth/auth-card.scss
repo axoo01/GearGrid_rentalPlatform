@@ -35,6 +35,18 @@
   }
 }
 
+.auth__back {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: var(--fw-semibold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
 .auth__lede {
   margin-top: var(--space-1);
   color: var(--text-secondary);

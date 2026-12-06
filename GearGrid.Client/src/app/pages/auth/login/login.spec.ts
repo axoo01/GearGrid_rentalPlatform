@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { authTokenInterceptor } from '../../../core/http/auth-token.interceptor';
-import { TEST_API, authResponse } from '../../../testing/auth-testing';
+import { TEST_API, signedIn } from '../../../testing/auth-testing';
 import { Login } from './login';
 
 describe('Login page', () => {
@@ -58,7 +58,7 @@ describe('Login page', () => {
     type('login-email', 'aline@geargrid.test');
     type('login-password', 'secret12');
     await submit();
-    backend.expectOne(`${TEST_API}/auth/login`).flush(authResponse('Renter'));
+    backend.expectOne(`${TEST_API}/auth/login`).flush(signedIn('Renter'));
     await fixture.whenStable();
 
     expect(navigate).toHaveBeenCalledWith('/rentals');
@@ -69,7 +69,7 @@ describe('Login page', () => {
     type('login-email', 'admin@geargrid.com');
     type('login-password', 'Admin@123');
     await submit();
-    backend.expectOne(`${TEST_API}/auth/login`).flush(authResponse('Admin'));
+    backend.expectOne(`${TEST_API}/auth/login`).flush(signedIn('Admin'));
     await fixture.whenStable();
 
     expect(navigate).toHaveBeenCalledWith('/admin');

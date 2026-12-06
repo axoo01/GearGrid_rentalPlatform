@@ -6,7 +6,16 @@ namespace GearGrid.Data;
 
 public static class DbInitializer
 {
-    public static async Task SeedAsync(ApplicationDbContext context)
+    /// <summary>Only used when running in Development. Production must supply Seed:AdminPassword.</summary>
+    public const string DevelopmentAdminPassword = "Admin@123";
+
+    public const string AdminEmail = "admin@geargrid.com";
+
+    /// <summary>
+    /// Applies migrations, seeds the default categories, and creates the admin account when there is none and
+    /// <paramref name="adminPassword"/> is given. The admin must set up an authenticator app at first sign-in.
+    /// </summary>
+    public static async Task SeedAsync(ApplicationDbContext context, string? adminPassword, ILogger logger)
     {
         await context.Database.MigrateAsync();
 
@@ -42,20 +51,27 @@ public static class DbInitializer
             await context.SaveChangesAsync();
         }
 
-        if (!await context.Users.AnyAsync(user => user.Role == "Admin"))
+        if (await context.Users.AnyAsync(user => user.Role == "Admin"))
         {
-            var adminUser = new User
-            {
-                FullName = "System Admin",
-                Email = "admin@geargrid.com",
-                PhoneNumber = "0780000000",
-                Role = "Admin"
-            };
-            var passwordHasher = new PasswordHasher<User>();
-            adminUser.PasswordHash = passwordHasher.HashPassword(adminUser, "Admin@123");
-
-            context.Users.Add(adminUser);
-            await context.SaveChangesAsync();
+            return;
         }
+
+        if (string.IsNullOrWhiteSpace(adminPassword))
+        {
+            logger.LogWarning("No admin account exists and Seed:AdminPassword is not set, so none was created.");
+            return;
+        }
+
+        var adminUser = new User
+        {
+            FullName = "System Admin",
+            Email = AdminEmail,
+            PhoneNumber = "0780000000",
+            Role = "Admin"
+        };
+        adminUser.PasswordHash = new PasswordHasher<User>().HashPassword(adminUser, adminPassword);
+
+        context.Users.Add(adminUser);
+        await context.SaveChangesAsync();
     }
 }

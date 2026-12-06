@@ -1,8 +1,12 @@
 using System.Text;
 using System.Text.Json;
+using System.Threading.RateLimiting;
 using GearGrid.Data;
 using GearGrid.Services;
+using GearGrid.Services.Auth;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -72,21 +76,88 @@ builder.Services.AddCors(options => options.AddPolicy("AllowAngularClient", poli
         .AllowAnyMethod()
         .AllowCredentials()));
 
+// Two JWT schemes signed with the same key but with different audiences:
+// - "Bearer": normal sessions, accepted by every protected endpoint;
+// - "MfaPending": short tokens that only the MFA endpoints accept (enter a code, or set up MFA).
+// A pending token can't call normal endpoints because its audience doesn't match.
+var mfaAudience = AuthTokenService.MfaAudience(builder.Configuration);
+TokenValidationParameters TokenParameters(string audience) => new()
+{
+    ValidateIssuer = true,
+    ValidIssuer = jwtIssuer,
+    ValidateAudience = true,
+    ValidAudience = audience,
+    ValidateIssuerSigningKey = true,
+    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
+    ValidateLifetime = true,
+    ClockSkew = TimeSpan.FromSeconds(30)
+};
+
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(JwtBearerDefaults.AuthenticationScheme, options =>
     {
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer = true,
-            ValidIssuer = jwtIssuer,
-            ValidateAudience = true,
-            ValidAudience = jwtAudience,
-            ValidateIssuerSigningKey = true,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
-            ValidateLifetime = true
-        };
+        options.TokenValidationParameters = TokenParameters(jwtAudience);
+        options.Events = new JwtBearerEvents { OnTokenValidated = SessionValidation.ValidateSessionAsync };
+    })
+    .AddJwtBearer(AuthConstants.MfaPendingScheme, options =>
+    {
+        options.TokenValidationParameters = TokenParameters(mfaAudience);
+        options.Events = new JwtBearerEvents { OnTokenValidated = SessionValidation.ValidateMfaPendingAsync };
     });
 builder.Services.AddAuthorization();
+
+// Check token lifetimes against the same clock that issues them (TimeProvider), so issuing and validating agree.
+foreach (var scheme in new[] { JwtBearerDefaults.AuthenticationScheme, AuthConstants.MfaPendingScheme })
+{
+    builder.Services.AddOptions<JwtBearerOptions>(scheme).PostConfigure<TimeProvider>((options, time) =>
+        options.TokenValidationParameters.LifetimeValidator = (notBefore, expires, _, parameters) =>
+        {
+            var now = time.GetUtcNow().UtcDateTime;
+            return (notBefore is null || notBefore.Value <= now + parameters.ClockSkew)
+                && (expires is null || expires.Value >= now - parameters.ClockSkew);
+        });
+}
+
+// MFA, lockout and auth rate limits.
+builder.Services.Configure<AuthSecurityOptions>(builder.Configuration.GetSection(AuthSecurityOptions.SectionName));
+builder.Services.TryAddSingleton(TimeProvider.System);
+builder.Services.AddScoped<AuthTokenService>();
+builder.Services.AddScoped<TotpService>();
+builder.Services.AddScoped<RecoveryCodeService>();
+builder.Services.AddScoped<LoginGuard>();
+
+// Data Protection encrypts the TOTP secrets. In production the key ring MUST be persisted (and shared between
+// instances), otherwise a redeploy loses the keys and every enrolled user is locked out of MFA.
+var dataProtection = builder.Services.AddDataProtection().SetApplicationName("GearGrid");
+var keysPath = builder.Configuration["DataProtection:KeysPath"];
+if (!string.IsNullOrWhiteSpace(keysPath))
+{
+    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+}
+
+var authRequestsPerMinute = builder.Configuration.GetValue<int?>($"{AuthSecurityOptions.SectionName}:AuthRequestsPerMinute") ?? 10;
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(AuthConstants.AuthRateLimitPolicy, context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = authRequestsPerMinute,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        await context.HttpContext.RequestServices.GetRequiredService<IProblemDetailsService>().WriteAsync(new ProblemDetailsContext
+        {
+            HttpContext = context.HttpContext,
+            ProblemDetails = { Status = StatusCodes.Status429TooManyRequests, Detail = "Too many attempts. Wait a minute and try again." }
+        });
+    };
+});
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
@@ -97,7 +168,11 @@ var app = builder.Build();
 await using (var scope = app.Services.CreateAsyncScope())
 {
     var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-    await DbInitializer.SeedAsync(context);
+    // The well-known demo password is only used in Development. Elsewhere set Seed:AdminPassword
+    // (user-secrets or the host's secret store); without it no admin account is created.
+    var adminPassword = builder.Configuration["Seed:AdminPassword"]
+        ?? (app.Environment.IsDevelopment() ? DbInitializer.DevelopmentAdminPassword : null);
+    await DbInitializer.SeedAsync(context, adminPassword, app.Logger);
 }
 
 if (app.Environment.IsDevelopment())
@@ -129,8 +204,12 @@ app.UseRouting();
 app.UseCors("AllowAngularClient");
 app.UseStaticFiles();
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapControllers();
 
 app.Run();
+
+/// <summary>Exposed so the integration tests can host the API with WebApplicationFactory.</summary>
+public partial class Program;

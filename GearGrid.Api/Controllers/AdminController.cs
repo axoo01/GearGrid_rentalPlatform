@@ -4,6 +4,7 @@ using GearGrid.DTOs.Admin;
 using GearGrid.DTOs.Common;
 using GearGrid.Models;
 using GearGrid.Services;
+using GearGrid.Services.Auth;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -179,7 +180,8 @@ public sealed class AdminController : ApiControllerBase
                 PhoneNumber = user.PhoneNumber,
                 NationalIdOrPassport = user.NationalIdOrPassport,
                 Role = user.Role,
-                CreatedAt = user.CreatedAt
+                CreatedAt = user.CreatedAt,
+                TwoFactorEnabled = user.TwoFactorEnabled
             })
             .ToPagedResultAsync(new PageRequest(page, pageSize), cancellationToken));
     }
@@ -210,6 +212,35 @@ public sealed class AdminController : ApiControllerBase
             .ThenBy(company => company.CompanyId)
             .Select(ToCompanyDto)
             .ToPagedResultAsync(new PageRequest(page, pageSize), cancellationToken));
+    }
+
+    /// <summary>
+    /// For a lost or replaced phone: turns the user's two-step verification off, deletes their recovery codes and
+    /// signs them out everywhere. Admins and Providers are asked to set it up again at their next sign-in.
+    /// </summary>
+    [HttpPost("users/{id:int}/mfa/reset")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ResetUserMfa(int id, [FromServices] ILogger<AdminController> logger, CancellationToken cancellationToken)
+    {
+        var user = await _context.Users.SingleOrDefaultAsync(candidate => candidate.UserId == id, cancellationToken);
+        if (user is null)
+        {
+            return NotFoundProblem("User not found.");
+        }
+
+        if (!user.TwoFactorEnabled && user.TotpSecretProtected is null)
+        {
+            return ConflictProblem("This user doesn't have two-step verification set up.");
+        }
+
+        UserSecurity.ClearMfa(user);
+        _context.RecoveryCodes.RemoveRange(_context.RecoveryCodes.Where(code => code.UserId == id));
+        await _context.SaveChangesAsync(cancellationToken);
+        logger.LogWarning("Admin {AdminId} reset two-step verification for user {UserId}", CurrentUserId(), id);
+
+        return NoContent();
     }
 
     /// <summary>Approves a Pending company. The body (optional notes) may be omitted.</summary>

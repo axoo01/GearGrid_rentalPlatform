@@ -54,7 +54,9 @@
             <th scope="col">Phone</th>
             <th scope="col">ID / passport</th>
             <th scope="col">Role</th>
+            <th scope="col">Two-step</th>
             <th scope="col">Joined</th>
+            <th scope="col"><span class="visually-hidden">Actions</span></th>
           </tr>
         </thead>
         <tbody>
@@ -65,7 +67,15 @@
               <td data-label="Phone">{{ user.phoneNumber }}</td>
               <td data-label="ID / passport">{{ user.nationalIdOrPassport || '–' }}</td>
               <td data-label="Role"><span class="pill" [class.pill--accent]="user.role === 'Admin'">{{ user.role }}</span></td>
+              <td data-label="Two-step">
+                <span class="mfa-state" [class.mfa-state--on]="user.twoFactorEnabled">{{ user.twoFactorEnabled ? 'On' : 'Off' }}</span>
+              </td>
               <td data-label="Joined">{{ formatTimestamp(user.createdAt) }}</td>
+              <td class="data-table__actions">
+                @if (user.twoFactorEnabled) {
+                  <button type="button" class="btn btn--danger-outline mfa-reset" (click)="askReset(user)">Reset two-step</button>
+                }
+              </td>
             </tr>
           }
         </tbody>
@@ -75,3 +85,18 @@
       [totalCount]="current.data.totalCount" [totalPages]="current.data.totalPages" (pageChange)="goToPage($event)" />
   }
 </section>
+
+@let target = resetTarget();
+<app-confirm-dialog
+  [open]="!!target"
+  heading="Reset two-step verification?"
+  [message]="target ? resetMessage(target) : ''"
+  confirmLabel="Reset"
+  dismissLabel="Cancel"
+  busyLabel="Resetting…"
+  [busy]="resetting()"
+  [danger]="true"
+  [error]="resetError()"
+  (confirmed)="confirmReset()"
+  (dismissed)="cancelReset()"
+/>

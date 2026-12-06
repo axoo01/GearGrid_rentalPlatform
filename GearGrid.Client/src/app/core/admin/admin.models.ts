@@ -37,6 +37,8 @@ export interface AdminUser {
   role: UserRole;
   /** UTC timestamp ending in Z. */
   createdAt: string;
+  /** Two-step verification (authenticator app) is on. */
+  twoFactorEnabled: boolean;
 }
 
 /** GET /api/admin/companies (PagedResult, ordered by name); also returned by approve/reject. */

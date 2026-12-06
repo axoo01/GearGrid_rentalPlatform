@@ -18,3 +18,30 @@
 .tabs {
   flex-wrap: wrap;
 }
+
+/* Two-step status: the dot carries the meaning, the label stays readable */
+.mfa-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-sm);
+
+  &::before {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--status-cancelled);
+    content: '';
+  }
+
+  &--on::before {
+    background: var(--status-approved);
+  }
+}
+
+.mfa-reset {
+  min-height: 32px;
+  padding-inline: var(--space-3);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}

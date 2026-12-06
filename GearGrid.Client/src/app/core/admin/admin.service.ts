@@ -53,6 +53,14 @@ export class AdminService {
     return this.http.get<PagedResult<AdminUser>>(`${this.baseUrl}/users`, { params });
   }
 
+  /**
+   * Lost or replaced phone: turns the user's two-step verification off, deletes their recovery codes and
+   * signs them out everywhere. Admins and Providers set it up again at their next sign-in.
+   */
+  resetUserMfa(userId: number): Observable<void> {
+    return this.http.post<void>(`${this.baseUrl}/users/${userId}/mfa/reset`, null);
+  }
+
   // Companies
 
   /** No status = all companies; `Pending` is the approval queue. */

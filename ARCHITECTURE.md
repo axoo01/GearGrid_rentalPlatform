@@ -65,9 +65,16 @@ Paginated endpoints accept `page` (default 1) and `pageSize` (default 12) and re
 
 | Method | Route | Notes |
 |---|---|---|
-| POST | `/register` | `RegisterRequest` (role `Renter` or `Provider`) → 201 `AuthResponse` |
-| POST | `/login` | `LoginRequest` → `AuthResponse`; 401 on bad credentials |
-| GET | `/me` `[*]` | `CurrentUserDto` |
+| POST | `/register` | `RegisterRequest` (role `Renter` or `Provider`, password ≥ 8 chars) → 201 `LoginResponse`: Renter `Authenticated`, Provider `MfaSetupRequired` |
+| POST | `/login` | `LoginRequest` → `LoginResponse` (`status`: `Authenticated` with `auth`, or `MfaRequired` / `MfaSetupRequired` with `mfaToken`); 401 bad credentials; 423 locked |
+| POST | `/mfa/verify` `[mfa:login]` | `MfaVerifyRequest` (`code` or `recoveryCode`) → `LoginResponse` `Authenticated`; 400 wrong code; 423 locked |
+| POST | `/mfa/setup` `[*]` or `[mfa:setup]` | → `MfaSetupResponse` (`qrCodeDataUri`, `manualEntryKey`, `otpAuthUri`); 409 if already on |
+| POST | `/mfa/enable` `[*]` or `[mfa:setup]` | `MfaCodeRequest` → `MfaEnabledResponse` (`recoveryCodes` shown once + new `auth`); signs out other sessions |
+| POST | `/mfa/disable` `[R]` | `MfaDisableRequest` (password + code) → new `AuthResponse`; 403 for Admin/Provider |
+| POST | `/mfa/recovery-codes` `[*]` | `MfaCodeRequest` → `RecoveryCodesResponse` (replaces the old codes) |
+| GET | `/me` `[*]` | `CurrentUserDto` (incl. `twoFactorEnabled`, `twoFactorRequired`, `recoveryCodesLeft`) |
+
+`[mfa:login]` / `[mfa:setup]` = the short `mfaToken` from login/register (audience `Jwt:MfaAudience`). It only works on these MFA endpoints; send it as `Authorization: Bearer` and keep it in memory, not storage.
 
 ### `/api/equipment` (public)
 
@@ -135,7 +142,21 @@ Paginated endpoints accept `page` (default 1) and `pageSize` (default 12) and re
 
 ## Security & Configuration
 
-- Keep `Jwt:Key` in user-secrets or a deployment secret store; never commit signing keys. `Jwt:Issuer`, `Jwt:Audience`, and `Jwt:ExpireMinutes` are non-secret settings in `GearGrid.Api/appsettings.json`.
+- Keep `Jwt:Key` in user-secrets or a deployment secret store; never commit signing keys. `Jwt:Issuer`, `Jwt:Audience`, `Jwt:MfaAudience` and `Jwt:ExpireMinutes` are non-secret settings in `GearGrid.Api/appsettings.json`.
+
+### Two-step verification (authenticator-app MFA)
+
+- **Standard:** TOTP (RFC 6238): SHA-1, 6 digits, 30-second steps, works with Google/Microsoft Authenticator and similar apps. Not email or SMS codes. Implemented with `Otp.NET`; QR codes rendered server-side with `QRCoder`.
+- **Who:** required for `Admin` and `Provider` (`AuthSecurity:MfaRequiredRoles`); optional for `Renter`. A correct password for a required role without MFA returns `MfaSetupRequired` and a setup token instead of a session.
+- **Login:** password → `mfaToken` (5 min) → code → session. The MFA token has a different audience (`GearGrid.Mfa`), handled by the `MfaPending` scheme, so normal endpoints reject it.
+- **Codes:** the current step ±1 is accepted (clock drift); the last accepted step is stored, so a code can't be reused.
+- **Secrets:** encrypted at rest with ASP.NET Core Data Protection (`TotpSecretProtected`). In production set `DataProtection:KeysPath` (or another persistent key store) so the key ring survives redeploys; losing it locks every enrolled user out of MFA.
+- **Recovery codes:** 10 one-time codes (`XXXXX-XXXXX`), stored hashed with the password hasher, shown once. An admin can reset a user's MFA (`POST /api/admin/users/{id}/mfa/reset`).
+- **Sessions:** every JWT carries the user's `sstamp` (security stamp) and `auth_method` (`pwd`/`mfa`). Each request checks the stamp against the database (one small query) and requires `auth_method=mfa` for MFA roles. Turning MFA on/off or an admin reset changes the stamp, which signs out all other sessions. Tokens issued before this existed have no stamp, so users sign in again once.
+- **Brute force:** wrong passwords and wrong MFA codes share one counter; 5 in a row lock the account for 15 minutes (423). `register`, `login` and the MFA endpoints allow 10 requests per minute per IP (429). Unknown email and wrong password return the same message.
+- **Passwords:** at least 8 characters.
+- **Admin seed:** the `Admin@123` demo password is only used in Development. Elsewhere set `Seed:AdminPassword`; without it no admin is created. Every admin must set up MFA at first sign-in.
+- **Clock:** tokens, codes and lockouts all use the injected `TimeProvider`, so tests can control time.
 - CORS allows `http://localhost:4200`. Call the API on `http://localhost:5249`; under the `https` launch profile, `UseHttpsRedirection` would redirect HTTP calls, which breaks CORS preflight.
 
 ## Database & EF Core Conventions

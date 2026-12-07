@@ -50,7 +50,7 @@ Mock equipment names end in ` M`, their descriptions say they are mock data, and
 
 ## Deployment
 
-See [DEPLOYMENT.md](DEPLOYMENT.md): `scripts\publish.ps1` builds the website and API into one zip, and all secrets are set on the host.
+See [DEPLOYMENT.md](DEPLOYMENT.md): `scripts\publish.ps1` builds the website and API into one zip, and all secrets are set on the host. GitHub Actions tests every push, and deploys `main` when the tests pass.
 
 ## Tests
 

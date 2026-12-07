@@ -4,6 +4,7 @@ using GearGrid.DTOs.Common;
 using GearGrid.DTOs.Provider;
 using GearGrid.Models;
 using GearGrid.Services;
+using GearGrid.Services.Auth;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -32,12 +33,14 @@ public sealed class ProviderController : ApiControllerBase
     private readonly ApplicationDbContext _context;
     private readonly BookingService _booking;
     private readonly IWebHostEnvironment _environment;
+    private readonly SecurityEvents _security;
 
-    public ProviderController(ApplicationDbContext context, BookingService booking, IWebHostEnvironment environment)
+    public ProviderController(ApplicationDbContext context, BookingService booking, IWebHostEnvironment environment, SecurityEvents security)
     {
         _context = context;
         _booking = booking;
         _environment = environment;
+        _security = security;
     }
 
     /// <summary>The provider's company profile. 404 means no profile has been created yet.</summary>
@@ -505,6 +508,11 @@ public sealed class ProviderController : ApiControllerBase
             {
                 return ("image", "The image must be 2 MB or smaller.");
             }
+            if (await ImageSignature.DetectExtensionAsync(request.Image, cancellationToken) is null)
+            {
+                _security.UploadRejected(CurrentUserId(), request.Image.FileName);
+                return ("image", "This file isn't a JPG, PNG or WebP image.");
+            }
         }
 
         return null;
@@ -514,7 +522,10 @@ public sealed class ProviderController : ApiControllerBase
     {
         var folder = Path.Combine(_environment.WebRootPath, "images", "equipment");
         Directory.CreateDirectory(folder);
-        var fileName = $"{Guid.NewGuid():N}{Path.GetExtension(file.FileName).ToLowerInvariant()}";
+        // The extension comes from the file's content (checked during validation), never from the uploaded name.
+        var extension = await ImageSignature.DetectExtensionAsync(file, cancellationToken)
+            ?? throw new InvalidOperationException("Validate the image before saving it.");
+        var fileName = $"{Guid.NewGuid():N}{extension}";
         var path = Path.Combine(folder, fileName);
         await using var stream = System.IO.File.Create(path);
         await file.CopyToAsync(stream, cancellationToken);

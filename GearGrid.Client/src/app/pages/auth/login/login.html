@@ -1,3 +1,26 @@
+@switch (step()) {
+@case ('code') {
+<header class="auth__head">
+  <p class="auth__eyebrow">Two-step verification</p>
+  <h2 class="auth__title" id="auth-title">Enter your code</h2>
+  <p class="auth__lede">Open your authenticator app and enter the 6-digit code for GearGrid.</p>
+</header>
+<div class="auth__form">
+  <app-mfa-code-form (signedIn)="finish($event)" (expired)="restart($event)" />
+</div>
+<p class="auth__switch"><button type="button" class="auth__back" (click)="restart()">Use a different account</button></p>
+}
+@case ('setup') {
+<header class="auth__head">
+  <p class="auth__eyebrow">One more step</p>
+  <h2 class="auth__title" id="auth-title">Set up two-step verification</h2>
+  <p class="auth__lede">Admin and provider accounts sign in with a code from an authenticator app.</p>
+</header>
+<div class="auth__form">
+  <app-mfa-setup (done)="finishSetup()" (expired)="restart($event)" />
+</div>
+}
+@default {
 <header class="auth__head">
   <p class="auth__eyebrow">Welcome back</p>
   <h2 class="auth__title" id="auth-title">Log in to GearGrid</h2>
@@ -56,3 +79,5 @@
   New to GearGrid?
   <a routerLink="/register" queryParamsHandling="preserve" [replaceUrl]="true">Create an account</a>
 </p>
+}
+}

@@ -1,6 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { Component, DestroyRef, ElementRef, afterNextRender, inject, input, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
+import { AuthService } from '../../core/auth/auth.service';
 import { Home } from '../home/home';
 import { AuthMode } from './auth-routing';
 import { Login } from './login/login';
@@ -35,6 +36,7 @@ import { Register } from './register/register';
 })
 export class AuthPage {
   private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
   private readonly document = inject(DOCUMENT);
 
   /** From the route matcher (`/login` or `/register`) and the query string. */
@@ -61,6 +63,7 @@ export class AuthPage {
   }
 
   protected close(): void {
+    this.auth.cancelMfa();
     void this.router.navigateByUrl('/');
   }
 

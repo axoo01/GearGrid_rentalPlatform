@@ -6,6 +6,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { applyServerErrors, controlError } from '../../../core/forms/form-errors';
 import { PHONE_PATTERN } from '../../../core/forms/patterns';
 import { toApiError } from '../../../core/http/problem-details';
+import { MfaSetup } from '../../../shared/mfa/mfa-setup';
 
 interface RoleOption {
   value: RegistrableRole;
@@ -15,7 +16,7 @@ interface RoleOption {
 /** Compact sign-up form, shown inside the auth modal. */
 @Component({
   selector: 'app-register',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, MfaSetup],
   templateUrl: './register.html',
   styleUrl: '../auth-card.scss',
 })
@@ -39,9 +40,11 @@ export class Register implements OnInit {
     fullName: ['', [Validators.required, Validators.maxLength(100)]],
     email: ['', [Validators.required, Validators.email, Validators.maxLength(150)]],
     phoneNumber: ['', [Validators.required, Validators.maxLength(20), Validators.pattern(PHONE_PATTERN)]],
-    password: ['', [Validators.required, Validators.minLength(6), Validators.maxLength(100)]],
+    password: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(100)]],
   });
 
+  /** Providers continue straight into authenticator setup after creating the account. */
+  protected readonly settingUpMfa = signal(false);
   protected readonly submitting = signal(false);
   protected readonly formError = signal<string | null>(null);
   protected readonly showPassword = signal(false);
@@ -65,7 +68,14 @@ export class Register implements OnInit {
     this.auth
       .register({ role, fullName: fullName.trim(), email: email.trim(), phoneNumber: phoneNumber.trim(), password })
       .subscribe({
-        next: (user) => void this.router.navigateByUrl(this.auth.redirectUrlFor(user.role, this.returnUrl())),
+        next: (result) => {
+          this.submitting.set(false);
+          if (result.kind === 'signed-in') {
+            void this.router.navigateByUrl(this.auth.redirectUrlFor(result.user.role, this.returnUrl()));
+          } else {
+            this.settingUpMfa.set(true);
+          }
+        },
         error: (error: unknown) => {
           const apiError = toApiError(error);
           const unmatched = applyServerErrors(this.form, apiError.fieldErrors);
@@ -73,5 +83,18 @@ export class Register implements OnInit {
           this.submitting.set(false);
         },
       });
+  }
+
+  protected finishSetup(): void {
+    const user = this.auth.currentUser();
+    if (user) {
+      void this.router.navigateByUrl(this.auth.redirectUrlFor(user.role, this.returnUrl()));
+    }
+  }
+
+  /** The account exists; if the setup step timed out, the provider finishes setup by logging in. */
+  protected setupExpired(message: string): void {
+    this.auth.cancelMfa();
+    void this.router.navigate(['/login'], { replaceUrl: true, state: { message } });
   }
 }

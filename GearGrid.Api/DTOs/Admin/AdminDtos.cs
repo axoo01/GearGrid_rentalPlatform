@@ -43,6 +43,7 @@ public sealed class AdminUserDto
     public string? NationalIdOrPassport { get; set; }
     public string Role { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
+    public bool TwoFactorEnabled { get; set; }
 }
 
 public sealed class AdminCompanyDto

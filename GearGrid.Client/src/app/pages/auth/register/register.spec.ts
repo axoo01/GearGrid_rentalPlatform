@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { authTokenInterceptor } from '../../../core/http/auth-token.interceptor';
-import { TEST_API, authResponse } from '../../../testing/auth-testing';
+import { TEST_API, signedIn } from '../../../testing/auth-testing';
 import { Register } from './register';
 
 describe('Register page', () => {
@@ -75,10 +75,10 @@ describe('Register page', () => {
     expect(password.type).toBe('text');
   });
 
-  it('rejects a password shorter than 6 characters without calling the API', async () => {
+  it('rejects a password shorter than 8 characters without calling the API', async () => {
     await render();
     fillValid();
-    type('reg-password', 'abc');
+    type('reg-password', 'abc1234');
     await submit();
 
     expect(element.querySelector('#reg-password-error')?.textContent).toBeTruthy();
@@ -92,25 +92,24 @@ describe('Register page', () => {
     expect(element.textContent).toContain('Phone number is required.');
   });
 
-  it('registers without sending confirmPassword and goes to the role landing route', async () => {
+  it('registers a renter without sending confirmPassword and goes to the role landing route', async () => {
     await render();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     fillValid();
-    element.querySelector<HTMLInputElement>('input[value=Provider]')!.click();
     await submit();
 
     const request = backend.expectOne(`${TEST_API}/auth/register`);
     expect(request.request.body).toEqual({
-      role: 'Provider',
+      role: 'Renter',
       fullName: 'Aline Uwase',
       email: 'aline@geargrid.test',
       phoneNumber: '0788 123 456',
       password: 'secret12',
     });
-    request.flush(authResponse('Provider'), { status: 201, statusText: 'Created' });
+    request.flush(signedIn('Renter'), { status: 201, statusText: 'Created' });
     await fixture.whenStable();
 
-    expect(navigate).toHaveBeenCalledWith('/provider');
+    expect(navigate).toHaveBeenCalledWith('/browse');
   });
 
   it('shows ProblemDetails field errors next to fields and the detail as an alert', async () => {

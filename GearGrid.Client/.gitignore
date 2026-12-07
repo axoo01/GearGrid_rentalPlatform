@@ -42,3 +42,6 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+
+# Per-deployment runtime settings (see config.example.json)
+/public/config.json

@@ -23,6 +23,7 @@ export function adminUser(overrides: Partial<AdminUser> = {}): AdminUser {
     nationalIdOrPassport: null,
     role: 'Renter',
     createdAt: '2026-11-02T08:00:00Z',
+    twoFactorEnabled: false,
     ...overrides,
   };
 }

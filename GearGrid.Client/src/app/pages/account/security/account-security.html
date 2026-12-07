@@ -1,0 +1,133 @@
+@let current = state();
+<section class="container page security">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Account</p>
+      <h1>Security</h1>
+    </div>
+  </header>
+
+  @if (notice(); as message) {
+    <p class="notice glass" role="status">{{ message }}</p>
+  }
+
+  @switch (current.status) {
+    @case ('loading') {
+      <div class="skeleton security__skeleton" aria-busy="true" aria-label="Loading your security settings"></div>
+    }
+    @case ('error') {
+      <div class="state glass" role="alert">
+        <h2>We couldn't load your security settings</h2>
+        <p>{{ current.message }}</p>
+        <button type="button" class="btn btn--primary" (click)="load()">Try again</button>
+      </div>
+    }
+    @case ('ready') {
+      @let account = current.account;
+      <article class="card glass" aria-labelledby="mfa-title">
+        <div class="card__head">
+          <div>
+            <h2 id="mfa-title">Two-step verification</h2>
+            <p class="card__lede">Sign in with your password and a code from an authenticator app on your phone.</p>
+          </div>
+          <span class="status" [class.status--on]="account.twoFactorEnabled">
+            {{ account.twoFactorEnabled ? 'On' : 'Off' }}
+          </span>
+        </div>
+
+        @if (account.twoFactorEnabled) {
+          <dl class="facts">
+            <div>
+              <dt>Recovery codes left</dt>
+              <dd>{{ account.recoveryCodesLeft ?? 0 }} of 10</dd>
+            </div>
+            @if (account.twoFactorRequired) {
+              <div>
+                <dt>Required</dt>
+                <dd>{{ account.role }} accounts must keep two-step verification on.</dd>
+              </div>
+            }
+          </dl>
+          @if ((account.recoveryCodesLeft ?? 0) <= 3) {
+            <p class="alert">You're running low on recovery codes. Get a new set.</p>
+          }
+
+          @if (panel() === 'none') {
+            <div class="header-actions">
+              <button type="button" class="btn" (click)="open('new-codes')">Get new recovery codes</button>
+              @if (!account.twoFactorRequired) {
+                <button type="button" class="btn btn--danger-outline" (click)="open('disable')">Turn off</button>
+              }
+            </div>
+          }
+        } @else if (panel() === 'none') {
+          <button type="button" class="btn btn--primary" (click)="open('setup')">Turn on two-step verification</button>
+        }
+
+        @switch (panel()) {
+          @case ('setup') {
+            <div class="card__panel">
+              <app-mfa-setup continueLabel="Done" (done)="setupDone()" />
+              <button type="button" class="btn btn--block" (click)="open('none')">Cancel</button>
+            </div>
+          }
+          @case ('new-codes') {
+            <form class="card__panel" [formGroup]="codesForm" (ngSubmit)="requestNewCodes()" novalidate>
+              <p class="card__lede">Enter a current code from your app. Your old recovery codes will stop working.</p>
+              @if (formError(); as message) {
+                <div class="alert" role="alert">{{ message }}</div>
+              }
+              <div class="field">
+                <label class="field__label" for="codes-code">6-digit code</label>
+                <input class="input otp-input" id="codes-code" formControlName="code" inputmode="numeric"
+                  autocomplete="one-time-code" maxlength="7" placeholder="123 456"
+                  [attr.aria-invalid]="!!error(codesForm.controls.code, 'Code')" aria-describedby="codes-code-error" />
+                @if (error(codesForm.controls.code, 'Code'); as message) {
+                  <p class="field__error" id="codes-code-error">{{ message }}</p>
+                }
+              </div>
+              <div class="header-actions">
+                <button type="submit" class="btn btn--primary" [disabled]="submitting()">{{ submitting() ? 'Checking…' : 'Get new codes' }}</button>
+                <button type="button" class="btn" (click)="open('none')">Cancel</button>
+              </div>
+            </form>
+          }
+          @case ('codes') {
+            <div class="card__panel">
+              <app-recovery-codes [codes]="newCodes()" continueLabel="Done" (done)="codesSaved()" />
+            </div>
+          }
+          @case ('disable') {
+            <form class="card__panel" [formGroup]="disableForm" (ngSubmit)="disable()" novalidate>
+              <p class="card__lede">Your account will be protected by your password only. Confirm with your password and a current code.</p>
+              @if (formError(); as message) {
+                <div class="alert" role="alert">{{ message }}</div>
+              }
+              <div class="field">
+                <label class="field__label" for="disable-password">Password</label>
+                <input class="input" id="disable-password" type="password" formControlName="password" autocomplete="current-password"
+                  [attr.aria-invalid]="!!error(disableForm.controls.password, 'Password')" aria-describedby="disable-password-error" />
+                @if (error(disableForm.controls.password, 'Password'); as message) {
+                  <p class="field__error" id="disable-password-error">{{ message }}</p>
+                }
+              </div>
+              <div class="field">
+                <label class="field__label" for="disable-code">6-digit code</label>
+                <input class="input otp-input" id="disable-code" formControlName="code" inputmode="numeric"
+                  autocomplete="one-time-code" maxlength="7" placeholder="123 456"
+                  [attr.aria-invalid]="!!error(disableForm.controls.code, 'Code')" aria-describedby="disable-code-error" />
+                @if (error(disableForm.controls.code, 'Code'); as message) {
+                  <p class="field__error" id="disable-code-error">{{ message }}</p>
+                }
+              </div>
+              <div class="header-actions">
+                <button type="submit" class="btn btn--danger-outline" [disabled]="submitting()">{{ submitting() ? 'Turning off…' : 'Turn off' }}</button>
+                <button type="button" class="btn" (click)="open('none')">Cancel</button>
+              </div>
+            </form>
+          }
+        }
+      </article>
+    }
+  }
+</section>

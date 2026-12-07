@@ -5,14 +5,15 @@ using Microsoft.EntityFrameworkCore;
 namespace GearGrid.Data;
 
 /// <summary>
-/// Development-only demo data: two approved mock providers with six equipment listings, and a test renter.
-/// Runs on every Development start and only fills in what is missing, so it is safe on existing databases.
+/// Demo data: two approved mock providers with six equipment listings, and a test renter.
+/// Runs on every Development start, and elsewhere only when Seed:DemoPassword is set. It only fills in what is
+/// missing, so it is safe on existing databases; passwords of existing accounts are never changed.
 /// Mock listings are matched by asset code; their name, description and image are kept in sync with the
 /// definitions below, while everything else (rates, quantities, status) is left as edited. Mock company
 /// names and default terms are kept in sync the same way.
 /// Mock company and equipment names end in " M" and their images live in wwwroot/images/equipment/mock-*.
 /// </summary>
-public static class DevDataSeeder
+public static class DemoDataSeeder
 {
     private const string DemoProviderPassword = "DemoProvider@123";
     private const string TestRenterPassword = "Renter@123";
@@ -61,18 +62,25 @@ public static class DevDataSeeder
             35000m, 70000m, 3, "/images/equipment/mock-jbl-speaker.jpg"),
     };
 
-    public static async Task SeedAsync(IServiceProvider serviceProvider)
+    /// <param name="password">Password for every demo account. Null uses the public ones from the README, so
+    /// only leave it out in Development.</param>
+    public static async Task SeedAsync(IServiceProvider serviceProvider, string? password = null)
     {
+        if (password is { Length: < 12 })
+        {
+            throw new InvalidOperationException("Seed:DemoPassword must be at least 12 characters.");
+        }
+
         await using var scope = serviceProvider.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var passwordHasher = new PasswordHasher<User>();
 
-        await EnsureTestRenterAsync(context, passwordHasher);
-        var companies = await EnsureProvidersAsync(context, passwordHasher);
+        await EnsureTestRenterAsync(context, passwordHasher, password ?? TestRenterPassword);
+        var companies = await EnsureProvidersAsync(context, passwordHasher, password ?? DemoProviderPassword);
         await EnsureEquipmentAsync(context, companies);
     }
 
-    private static async Task EnsureTestRenterAsync(ApplicationDbContext context, PasswordHasher<User> passwordHasher)
+    private static async Task EnsureTestRenterAsync(ApplicationDbContext context, PasswordHasher<User> passwordHasher, string password)
     {
         const string email = "renter.test@geargrid.local";
         if (await context.Users.AnyAsync(user => user.Email == email))
@@ -87,12 +95,12 @@ public static class DevDataSeeder
             PhoneNumber = "+250780000201",
             Role = "Renter"
         };
-        renter.PasswordHash = passwordHasher.HashPassword(renter, TestRenterPassword);
+        renter.PasswordHash = passwordHasher.HashPassword(renter, password);
         context.Users.Add(renter);
         await context.SaveChangesAsync();
     }
 
-    private static async Task<List<Company>> EnsureProvidersAsync(ApplicationDbContext context, PasswordHasher<User> passwordHasher)
+    private static async Task<List<Company>> EnsureProvidersAsync(ApplicationDbContext context, PasswordHasher<User> passwordHasher, string password)
     {
         var companies = new List<Company>();
         foreach (var definition in Providers)
@@ -107,7 +115,7 @@ public static class DevDataSeeder
                     PhoneNumber = definition.Phone,
                     Role = "Provider"
                 };
-                user.PasswordHash = passwordHasher.HashPassword(user, DemoProviderPassword);
+                user.PasswordHash = passwordHasher.HashPassword(user, password);
                 context.Users.Add(user);
                 await context.SaveChangesAsync();
             }

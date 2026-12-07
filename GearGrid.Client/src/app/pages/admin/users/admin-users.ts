@@ -9,6 +9,7 @@ import { UserRole } from '../../../core/auth/auth.models';
 import { formatTimestamp } from '../../../core/dates';
 import { PagedResult } from '../../../core/http/paged-result';
 import { toApiError } from '../../../core/http/problem-details';
+import { ConfirmDialog } from '../../../shared/confirm-dialog/confirm-dialog';
 import { Pagination } from '../../../shared/pagination/pagination';
 import { SEARCH_DEBOUNCE_MS, pageParam } from '../shared/admin-params';
 
@@ -28,7 +29,7 @@ interface UsersQuery {
 /** User directory: debounced name/email search, role filter and pagination, all in the URL. */
 @Component({
   selector: 'app-admin-users',
-  imports: [ReactiveFormsModule, Pagination],
+  imports: [ReactiveFormsModule, Pagination, ConfirmDialog],
   templateUrl: './admin-users.html',
   styleUrl: './admin-users.scss',
 })
@@ -106,6 +107,50 @@ export class AdminUsers {
 
   protected retry(): void {
     this.reloadKey.update((key) => key + 1);
+  }
+
+  // Two-step reset (lost or replaced phone)
+
+  protected readonly resetTarget = signal<AdminUser | null>(null);
+  protected readonly resetting = signal(false);
+  protected readonly resetError = signal<string | null>(null);
+
+  protected resetMessage(user: AdminUser): string {
+    const next =
+      user.role === 'Renter'
+        ? 'They can turn it back on in Security settings.'
+        : 'They will set up an authenticator app again at their next sign-in.';
+    return `${user.fullName} will be signed out everywhere and their recovery codes deleted. ${next} Only do this after confirming who is asking.`;
+  }
+
+  protected askReset(user: AdminUser): void {
+    this.resetError.set(null);
+    this.resetTarget.set(user);
+  }
+
+  protected cancelReset(): void {
+    this.resetTarget.set(null);
+  }
+
+  protected confirmReset(): void {
+    const user = this.resetTarget();
+    if (!user) {
+      return;
+    }
+
+    this.resetting.set(true);
+    this.resetError.set(null);
+    this.admin.resetUserMfa(user.userId).subscribe({
+      next: () => {
+        this.resetting.set(false);
+        this.resetTarget.set(null);
+        this.retry();
+      },
+      error: (error: unknown) => {
+        this.resetting.set(false);
+        this.resetError.set(toApiError(error).message);
+      },
+    });
   }
 
   private navigate({ q, role, page }: UsersQuery): void {

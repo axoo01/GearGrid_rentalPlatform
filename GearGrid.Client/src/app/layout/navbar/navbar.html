@@ -27,10 +27,10 @@
 
       <div class="nav__actions">
         @if (auth.currentUser(); as user) {
-          <span class="nav__user" [title]="user.email">
+          <a class="nav__user" routerLink="/account/security" [title]="user.email + ' · Security settings'">
             <span class="nav__user-name">{{ firstName() }}</span>
             <span class="nav__user-role">{{ user.role }}</span>
-          </span>
+          </a>
           <button type="button" class="btn" (click)="logout()">Log out</button>
         } @else {
           <a class="btn btn--ghost" routerLink="/login">Log in</a>

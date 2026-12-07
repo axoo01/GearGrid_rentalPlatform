@@ -309,6 +309,42 @@ describe('Admin pages', () => {
       expect(router.url).toBe('/admin/users?role=admin');
       expect(usersRequest().request.params.get('role')).toBe('Admin');
     });
+
+    it('shows two-step status and offers a reset only when it is on', async () => {
+      await open('/admin/users');
+      usersRequest().flush(
+        page([
+          adminUser({ userId: 1, fullName: 'Aline Uwase', twoFactorEnabled: false }),
+          adminUser({ userId: 2, fullName: 'Eric Mugisha', role: 'Provider', twoFactorEnabled: true }),
+        ]),
+      );
+      await stable();
+
+      const states = [...element().querySelectorAll('td[data-label="Two-step"]')].map((cell) => cell.textContent?.trim());
+      expect(states).toEqual(['Off', 'On']);
+      expect(element().querySelectorAll('.mfa-reset').length).toBe(1);
+    });
+
+    it('resets two-step after confirmation and reloads the list', async () => {
+      await open('/admin/users');
+      usersRequest().flush(page([adminUser({ userId: 2, fullName: 'Eric Mugisha', role: 'Provider', twoFactorEnabled: true })]));
+      await stable();
+
+      element().querySelector<HTMLButtonElement>('.mfa-reset')!.click();
+      await stable();
+      expect(element().querySelector('dialog')!.textContent).toContain('Eric Mugisha will be signed out everywhere');
+      expect(element().querySelector('dialog')!.textContent).toContain('set up an authenticator app again');
+
+      confirmButton().click();
+      const reset = backend.expectOne(`${base}/users/2/mfa/reset`);
+      expect(reset.request.method).toBe('POST');
+      reset.flush(null, { status: 204, statusText: 'No Content' });
+      await stable();
+
+      usersRequest().flush(page([adminUser({ userId: 2, fullName: 'Eric Mugisha', role: 'Provider', twoFactorEnabled: false })]));
+      await stable();
+      expect(element().querySelector('td[data-label="Two-step"]')!.textContent?.trim()).toBe('Off');
+    });
   });
 
   describe('orders', () => {

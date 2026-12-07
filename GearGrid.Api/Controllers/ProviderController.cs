@@ -21,7 +21,7 @@ namespace GearGrid.Controllers;
 public sealed class ProviderController : ApiControllerBase
 {
     private static readonly string[] AllowedImageExtensions = { ".jpg", ".jpeg", ".png", ".webp" };
-    private const long MaxImageBytes = 2 * 1024 * 1024;
+    private const long MaxImageBytes = 3 * 1024 * 1024;
     private const string RentedStatus = "Rented";
 
     private static readonly string[] HistoryStatuses =
@@ -506,7 +506,7 @@ public sealed class ProviderController : ApiControllerBase
             }
             if (request.Image.Length > MaxImageBytes)
             {
-                return ("image", "The image must be 2 MB or smaller.");
+                return ("image", "The image must be 3 MB or smaller.");
             }
             if (await ImageSignature.DetectExtensionAsync(request.Image, cancellationToken) is null)
             {

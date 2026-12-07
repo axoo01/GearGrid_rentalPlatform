@@ -29,7 +29,7 @@ interface StatusOption {
 
 /**
  * Add (`/provider/equipment/new`) and edit (`/provider/equipment/:id/edit`) equipment.
- * Sent as multipart/form-data with an optional image (jpg/jpeg/png/webp, max 2 MB).
+ * Sent as multipart/form-data with an optional image (jpg/jpeg/png/webp, max 3 MB).
  */
 @Component({
   selector: 'app-equipment-form',
@@ -148,7 +148,7 @@ export class EquipmentForm {
       return;
     }
     if (file.size > MAX_IMAGE_BYTES) {
-      this.imageError.set('The image must be 2 MB or smaller.');
+      this.imageError.set('The image must be 3 MB or smaller.');
       input.value = '';
       return;
     }

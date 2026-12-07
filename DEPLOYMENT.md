@@ -67,6 +67,24 @@ Build a new package and repeat step 4, with both boxes ticked. Never delete thes
 
 Database changes are applied automatically at startup.
 
+## CI/CD
+
+[`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml) runs on GitHub after every push to any branch:
+
+1. **API tests** against a throwaway SQL Server.
+2. **Website tests and production build.**
+3. **Deploy**, only on `main` and only if 1 and 2 pass. It builds the package, uploads it with Web Deploy, and checks that the live site serves the new version and can reach its database. Uploaded photos and MFA keys on the server are kept.
+
+The results show on each pull request. Step 3 is skipped until a repository admin sets it up once:
+
+1. In the MonsterASP.NET control panel, open the website → **Deploy** and enable **WebDeploy**. Note the login (`site` followed by a number) and the password.
+2. On GitHub, open **Settings → Secrets and variables → Actions**.
+   - **Variables** tab: `DEPLOY_SITE` = the login, and `DEPLOY_URL` = `https://geargrid.runasp.net`
+   - **Secrets** tab: `DEPLOY_PASSWORD` = the Web Deploy password (letters, digits and symbols, but no spaces, commas or quotes)
+3. Recommended: in **Settings → Branches**, protect `main` and require the checks **API tests** and **Website tests and build**.
+
+Database and JWT settings stay on the host; GitHub never needs them. To undo a bad release, revert its commit on `main`. Database migrations are not undone by that.
+
 ## If something goes wrong
 
 | Problem | Likely cause |
@@ -74,6 +92,7 @@ Database changes are applied automatically at startup.
 | Error 500.30 | A setting is missing or wrong. The control panel's **Logs** page names it. |
 | Error 400 "Invalid Hostname" | `AllowedHosts` doesn't match the site's address |
 | The host's default page | The zip wasn't extracted, or went to a folder other than `/wwwroot` |
+| The site redirects to `https://` but HTTPS doesn't work yet | The host has started setting up HTTPS. Until it works, set `ASPNETCORE_HTTPS_PORT` to `-1` and restart; remove it afterwards. |
 | Error 403 | The files aren't directly inside `wwwroot` |
 | No listings | `Seed__DemoPassword` wasn't set when the app started; add it and restart |
 | First page is slow | The free plan stops the app after about 3 idle hours. Open it a few minutes before a demo. |

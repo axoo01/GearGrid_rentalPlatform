@@ -1,0 +1,99 @@
+# Tests every push on every branch (the results also show on its pull request).
+# When main passes, the same commit is deployed to the live site. See "CI/CD" in DEPLOYMENT.md.
+name: CI/CD
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: API tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      # Only for the throwaway database below, which exists for this run and is not reachable from outside.
+      SQL_PASSWORD: Ci-Only-Password-1
+    services:
+      sql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: Ci-Only-Password-1
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P Ci-Only-Password-1 -C -Q 'SELECT 1'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Build
+        run: dotnet build GearGrid.Api.Tests -c Release
+      - name: Test
+        run: dotnet test GearGrid.Api.Tests -c Release --no-build
+        env:
+          GEARGRID_TEST_SQL: Server=localhost,1433;Database={db};User Id=sa;Password=${{ env.SQL_PASSWORD }};TrustServerCertificate=True;
+
+  website:
+    name: Website tests and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: GearGrid.Client
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: GearGrid.Client/package-lock.json
+      - run: npm ci
+      - name: Test
+        run: npm test -- --watch=false
+      - name: Production build
+        run: npm run build
+
+  deploy:
+    name: Deploy to the live site
+    needs: [api, website]
+    # Skipped until the repository variable DEPLOY_SITE is set.
+    if: github.ref == 'refs/heads/main' && vars.DEPLOY_SITE != ''
+    runs-on: windows-2025
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: ${{ vars.DEPLOY_URL }}
+    # One deployment at a time, and never stop one halfway.
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: GearGrid.Client/package-lock.json
+      - name: Build the package
+        shell: powershell
+        run: .\scripts\publish.ps1
+      - name: Upload it
+        shell: powershell
+        run: .\scripts\deploy.ps1 -Site $env:DEPLOY_SITE -Url $env:DEPLOY_URL
+        env:
+          DEPLOY_SITE: ${{ vars.DEPLOY_SITE }}
+          DEPLOY_URL: ${{ vars.DEPLOY_URL }}
+          DEPLOY_PASSWORD: ${{ secrets.DEPLOY_PASSWORD }}

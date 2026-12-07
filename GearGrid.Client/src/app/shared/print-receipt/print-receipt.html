@@ -1,0 +1,77 @@
+@let booking = order();
+<header class="print-receipt__top">
+  <div class="print-receipt__brand">
+    <svg class="print-receipt__logo" viewBox="0 0 20 20" aria-hidden="true">
+      <rect x="1" y="1" width="8" height="8" rx="2.5" />
+      <rect x="11" y="1" width="8" height="8" rx="2.5" />
+      <rect x="1" y="11" width="8" height="8" rx="2.5" />
+      <rect class="print-receipt__logo-dim" x="11" y="11" width="8" height="8" rx="2.5" />
+    </svg>
+    <span>GearGrid</span>
+  </div>
+  <div class="print-receipt__doc">
+    <p class="print-receipt__kind">Rental receipt</p>
+    <p class="print-receipt__ref">{{ booking.orderReference }}</p>
+  </div>
+</header>
+
+<dl class="print-receipt__meta">
+  <div><dt>Issued</dt><dd>{{ formatTimestamp(booking.createdAt) }}</dd></div>
+  <div><dt>Status</dt><dd class="print-receipt__status">{{ status() }}</dd></div>
+  @if (booking.acceptedAt) {
+    <div><dt>Agreement accepted</dt><dd>{{ formatTimestamp(booking.acceptedAt) }}</dd></div>
+  }
+</dl>
+
+<section class="print-receipt__party">
+  <h2>Provider</h2>
+  <p class="print-receipt__company">{{ booking.companyName }}</p>
+  @if (showContact()) {
+    <p>{{ booking.companyPhysicalAddress }}</p>
+    <p>{{ booking.companyPhone }} · {{ booking.companyEmail }}</p>
+  } @else {
+    <p>{{ booking.companyCity }}</p>
+  }
+</section>
+
+<table class="print-receipt__items">
+  <thead>
+    <tr>
+      <th scope="col">Item</th>
+      <th scope="col">Rental period</th>
+      <th scope="col" class="num">Days</th>
+      <th scope="col" class="num">Units</th>
+      <th scope="col" class="num">Rate / day</th>
+      <th scope="col" class="num">Amount</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>
+        <strong>{{ booking.equipmentName }}</strong>
+        <span class="print-receipt__muted">{{ booking.categoryName }}</span>
+      </td>
+      <td class="nowrap">{{ formatDateRange(booking.startDate, booking.endDate) }}</td>
+      <td class="num">{{ booking.totalDays }}</td>
+      <td class="num">{{ booking.quantity }}</td>
+      <td class="num">{{ dailyRate() | money }}</td>
+      <td class="num">{{ booking.totalAmount | money }}</td>
+    </tr>
+  </tbody>
+  <tfoot>
+    <tr>
+      <th scope="row" colspan="5">Rental amount</th>
+      <td class="num print-receipt__total">{{ booking.totalAmount | money }}</td>
+    </tr>
+  </tfoot>
+</table>
+
+<p class="print-receipt__note">
+  The refundable security deposit and the provider's terms are set out in the rental agreement for this booking.
+  Bring this receipt and a valid ID when you collect the equipment.
+</p>
+
+<footer class="print-receipt__foot">
+  <span>Thank you for renting with GearGrid.</span>
+  <span>Printed {{ formatTimestamp(printedAt()) }}</span>
+</footer>

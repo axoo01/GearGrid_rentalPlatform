@@ -114,15 +114,53 @@
   white-space: pre-wrap;
 }
 
+.receipt-column {
+  display: grid;
+  gap: var(--space-3);
+}
+
+app-print-receipt {
+  display: none;
+}
+
+.print-button {
+  justify-self: start;
+
+  svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
 @media print {
+  @page {
+    size: A4;
+    margin: 16mm;
+  }
+
   .back,
   .panel__actions,
-  .notice {
+  .notice,
+  .print-button {
     display: none;
   }
 
   .agreement {
     max-height: none;
     overflow: visible;
+  }
+
+  /* "Print receipt": the page prints only the receipt document. */
+  :host([data-print='receipt']) .page > :not(app-print-receipt) {
+    display: none !important;
+  }
+
+  :host([data-print='receipt']) app-print-receipt {
+    display: block;
   }
 }

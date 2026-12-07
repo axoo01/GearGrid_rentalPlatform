@@ -92,6 +92,35 @@ describe('Booking details page', () => {
     expect(element().querySelector('app-status-badge')!.textContent).toContain('Cancelled');
   });
 
+  it('prints a one-page receipt with the order breakdown, then clears the print mode', async () => {
+    await open(order({ status: 'Approved', expiresAt: null }));
+    const receipt = element().querySelector('app-print-receipt')!;
+    expect(receipt.textContent).toContain('GG-261203-K7P2QD');
+    expect(receipt.textContent).toContain('RF45,000'); // 180,000 ÷ (2 days × 2 units)
+    expect(receipt.textContent).toContain('RF180,000');
+    expect(receipt.textContent).toContain('Approved');
+    expect(receipt.textContent).toContain('0788654321');
+
+    let modeWhilePrinting: string | undefined;
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {
+      modeWhilePrinting = element().dataset['print'];
+    });
+    [...element().querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Print receipt')!.click();
+    expect(print).toHaveBeenCalledOnce();
+    expect(modeWhilePrinting).toBe('receipt');
+
+    window.dispatchEvent(new Event('afterprint'));
+    expect(element().dataset['print']).toBeUndefined();
+    print.mockRestore();
+  });
+
+  it('keeps contact details off the printed receipt until the booking is approved', async () => {
+    await open(order());
+    const receipt = element().querySelector('app-print-receipt')!;
+    expect(receipt.textContent).toContain('Kigali Sound Co');
+    expect(receipt.textContent).not.toContain('0788654321');
+  });
+
   it('shows a not-found state for other renters’ bookings', async () => {
     await open(null, 404);
     expect(element().textContent).toContain('Booking not found');

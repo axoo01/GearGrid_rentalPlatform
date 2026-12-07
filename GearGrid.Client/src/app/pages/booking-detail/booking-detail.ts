@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, computed, inject, input, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { catchError, map, of, startWith, switchMap } from 'rxjs';
@@ -10,6 +10,7 @@ import { formatDateRange, formatTimestamp } from '../../core/dates';
 import { toApiError } from '../../core/http/problem-details';
 import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
+import { PrintReceipt } from '../../shared/print-receipt/print-receipt';
 import { Receipt } from '../../shared/receipt/receipt';
 import { StatusBadge } from '../../shared/status-badge/status-badge';
 
@@ -17,13 +18,15 @@ type Loaded = { status: 'loading' } | { status: 'ready'; order: BookingOrder } |
 
 @Component({
   selector: 'app-booking-detail',
-  imports: [RouterLink, MoneyPipe, Receipt, StatusBadge, ConfirmDialog],
+  imports: [RouterLink, MoneyPipe, Receipt, PrintReceipt, StatusBadge, ConfirmDialog],
   templateUrl: './booking-detail.html',
   styleUrl: './booking-detail.scss',
 })
 export class BookingDetail {
   private readonly bookings = inject(BookingService);
   private readonly clock = inject(Clock);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly changeDetector = inject(ChangeDetectorRef);
 
   /** Route parameter `:id`. */
   readonly id = input.required<string>();
@@ -120,7 +123,21 @@ export class BookingDetail {
     this.reloadKey.update((key) => key + 1);
   }
 
-  protected print(): void {
+  /** When the printed receipt was produced; refreshed each time it is printed. */
+  protected readonly printedAt = signal(new Date(this.clock.now()).toISOString());
+
+  /**
+   * Prints either the one-page receipt or the full page with the agreement. The mode is set on the host
+   * synchronously, so the print styles apply before the browser takes its snapshot, and cleared afterwards.
+   */
+  protected print(mode: 'receipt' | 'agreement' = 'agreement'): void {
+    const host = this.host.nativeElement;
+    if (mode === 'receipt') {
+      this.printedAt.set(new Date(this.clock.now()).toISOString());
+      this.changeDetector.detectChanges();
+    }
+    host.dataset['print'] = mode;
+    window.addEventListener('afterprint', () => delete host.dataset['print'], { once: true });
     window.print();
   }
 }

@@ -35,25 +35,31 @@
     }
 
     <div class="order-grid">
-      <app-receipt aria-label="Booking summary">
-        <div class="receipt__head">
-          <span>Booking</span>
-          <span>{{ order.orderReference }}</span>
-        </div>
-        <p class="receipt__title">
-          <a class="receipt__link" [routerLink]="['/equipment', order.equipmentId]">{{ order.equipmentName }}</a>
-        </p>
-        <p class="receipt__sub">{{ order.categoryName }} · requested {{ formatTimestamp(order.createdAt) }}</p>
-        <dl class="receipt__rows">
-          <div><dt>Dates</dt><dd>{{ formatDateRange(order.startDate, order.endDate, true) }}</dd></div>
-          <div>
-            <dt>{{ order.totalDays }} day(s) × {{ order.quantity }} unit(s)</dt>
-            <dd>{{ order.totalAmount | money }}</dd>
+      <div class="receipt-column">
+        <app-receipt aria-label="Booking summary">
+          <div class="receipt__head">
+            <span>Booking</span>
+            <span>{{ order.orderReference }}</span>
           </div>
-          <div class="receipt__total"><dt>Rental amount</dt><dd>{{ order.totalAmount | money }}</dd></div>
-        </dl>
-        <p class="receipt__foot">The refundable security deposit is set out in the rental agreement below.</p>
-      </app-receipt>
+          <p class="receipt__title">
+            <a class="receipt__link" [routerLink]="['/equipment', order.equipmentId]">{{ order.equipmentName }}</a>
+          </p>
+          <p class="receipt__sub">{{ order.categoryName }} · requested {{ formatTimestamp(order.createdAt) }}</p>
+          <dl class="receipt__rows">
+            <div><dt>Dates</dt><dd>{{ formatDateRange(order.startDate, order.endDate, true) }}</dd></div>
+            <div>
+              <dt>{{ order.totalDays }} day(s) × {{ order.quantity }} unit(s)</dt>
+              <dd>{{ order.totalAmount | money }}</dd>
+            </div>
+            <div class="receipt__total"><dt>Rental amount</dt><dd>{{ order.totalAmount | money }}</dd></div>
+          </dl>
+          <p class="receipt__foot">The refundable security deposit is set out in the rental agreement below.</p>
+        </app-receipt>
+        <button type="button" class="btn print-button" (click)="print('receipt')">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z" /></svg>
+          Print receipt
+        </button>
+      </div>
 
       <section class="panel glass" aria-labelledby="provider-title">
         <h2 id="provider-title">Provider</h2>
@@ -88,10 +94,13 @@
         }
         <pre class="agreement" tabindex="0">{{ order.agreementText }}</pre>
         <div class="panel__actions">
-          <button type="button" class="btn" (click)="print()">Print agreement</button>
+          <button type="button" class="btn" (click)="print('agreement')">Print agreement</button>
         </div>
       </section>
     }
+
+    <!-- One-page printable receipt: hidden on screen, the only thing printed by "Print receipt". -->
+    <app-print-receipt [order]="order" [status]="status() ?? order.status" [showContact]="showContact()" [printedAt]="printedAt()" />
 
     <app-confirm-dialog
       [open]="confirmOpen()"

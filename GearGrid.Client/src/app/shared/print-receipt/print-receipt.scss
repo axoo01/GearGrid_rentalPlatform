@@ -1,0 +1,187 @@
+// The printed receipt document. Shown only when the page prints in "receipt" mode (see booking-detail.scss).
+:host {
+  display: block;
+  color: var(--text-primary);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+
+  h2 {
+    margin: 0 0 var(--space-1);
+    color: var(--text-tertiary);
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-semibold);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .print-receipt__top {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding-bottom: var(--space-4);
+    border-bottom: 2px solid var(--text-primary);
+  }
+
+  .print-receipt__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--fs-xl);
+    font-weight: var(--fw-bold);
+    letter-spacing: var(--tracking-tight);
+  }
+
+  .print-receipt__logo {
+    width: 28px;
+    height: 28px;
+    fill: var(--accent-primary);
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .print-receipt__logo-dim {
+    fill: var(--text-tertiary);
+  }
+
+  .print-receipt__doc {
+    text-align: right;
+  }
+
+  .print-receipt__kind {
+    color: var(--text-tertiary);
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-semibold);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .print-receipt__ref {
+    font-family: var(--font-mono);
+    font-size: var(--fs-lg);
+    font-weight: var(--fw-semibold);
+  }
+
+  .print-receipt__meta {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--space-4);
+    margin: var(--space-5) 0;
+
+    dt {
+      color: var(--text-tertiary);
+      font-size: var(--fs-xs);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    dd {
+      margin: var(--space-1) 0 0;
+      font-weight: var(--fw-semibold);
+    }
+  }
+
+  .print-receipt__party {
+    padding: var(--space-4);
+    border: 1px solid var(--paper-rule);
+    border-radius: var(--radius-md);
+    break-inside: avoid;
+
+    p {
+      color: var(--text-secondary);
+    }
+  }
+
+  .print-receipt__company {
+    color: var(--text-primary) !important;
+    font-size: var(--fs-md);
+    font-weight: var(--fw-semibold);
+  }
+
+  .print-receipt__items {
+    width: 100%;
+    margin-top: var(--space-5);
+    border-collapse: collapse;
+    break-inside: avoid;
+
+    th,
+    td {
+      padding: var(--space-3) var(--space-2);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    thead th {
+      border-bottom: 1px solid var(--text-primary);
+      color: var(--text-tertiary);
+      font-size: var(--fs-xs);
+      font-weight: var(--fw-semibold);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    tbody td {
+      border-bottom: 1px dashed var(--paper-rule);
+    }
+
+    tfoot th,
+    tfoot td {
+      padding-top: var(--space-4);
+      font-weight: var(--fw-semibold);
+    }
+
+    tfoot th {
+      text-align: right;
+    }
+
+    .nowrap {
+      white-space: nowrap;
+    }
+
+    .num {
+      font-family: var(--font-mono);
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    strong {
+      display: block;
+    }
+  }
+
+  .print-receipt__muted {
+    color: var(--text-tertiary);
+    font-size: var(--fs-xs);
+  }
+
+  .print-receipt__total {
+    color: var(--paper-accent);
+    font-size: var(--fs-xl);
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .print-receipt__note {
+    margin-top: var(--space-6) !important;
+    padding: var(--space-3) var(--space-4);
+    border: 1px dashed var(--paper-rule);
+    border-radius: var(--radius-md);
+    color: var(--text-secondary);
+    font-size: var(--fs-xs);
+  }
+
+  .print-receipt__foot {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-top: var(--space-6);
+    padding-top: var(--space-3);
+    border-top: 1px dashed var(--paper-rule);
+    color: var(--text-tertiary);
+    font-size: var(--fs-xs);
+  }
+}

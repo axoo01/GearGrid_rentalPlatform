@@ -5,12 +5,23 @@ public sealed class AuthSecurityOptions
 {
     public const string SectionName = "AuthSecurity";
 
-    /// <summary>Roles that must use authenticator-app MFA. Renters may turn it on themselves.</summary>
-    public string[] MfaRequiredRoles { get; set; } = { "Admin", "Provider" };
+    /// <summary>Used when MfaRequiredRoles isn't configured.</summary>
+    public static readonly IReadOnlyList<string> DefaultMfaRequiredRoles = ["Admin", "Provider"];
 
-    /// <summary>Wrong passwords and wrong MFA codes in a row before the account is locked.</summary>
+    /// <summary>
+    /// Roles that must use authenticator-app MFA; renters may turn it on themselves. Empty means
+    /// <see cref="DefaultMfaRequiredRoles"/>. It starts empty because configuration binding adds to an array
+    /// instead of replacing it, so a non-empty default could never be narrowed from settings.
+    /// </summary>
+    public string[] MfaRequiredRoles { get; set; } = [];
+
+    /// <summary>
+    /// Failed attempts in a row before a pause. Wrong passwords pause that email for that client IP only
+    /// (see PasswordThrottle); wrong MFA codes lock the account itself (see LoginGuard).
+    /// </summary>
     public int MaxFailedAttempts { get; set; } = 5;
 
+    /// <summary>How long a password pause or an MFA lockout lasts.</summary>
     public int LockoutMinutes { get; set; } = 15;
 
     /// <summary>Lifetime of the token that only allows entering the MFA code after a correct password.</summary>
@@ -25,7 +36,7 @@ public sealed class AuthSecurityOptions
     public int AuthRequestsPerMinute { get; set; } = 10;
 
     public bool IsMfaRequired(string role) =>
-        MfaRequiredRoles.Contains(role, StringComparer.OrdinalIgnoreCase);
+        (MfaRequiredRoles.Length > 0 ? MfaRequiredRoles : DefaultMfaRequiredRoles).Contains(role, StringComparer.OrdinalIgnoreCase);
 }
 
 /// <summary>Names shared by token creation and token validation.</summary>

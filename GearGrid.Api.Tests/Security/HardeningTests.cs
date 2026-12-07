@@ -94,7 +94,7 @@ public sealed class HardeningTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task Sign_in_failures_lockouts_and_denied_access_are_in_the_security_log()
+    public async Task Sign_in_failures_pauses_and_denied_access_are_in_the_security_log()
     {
         var renter = await _factory.CreateUserAsync("Renter");
         for (var attempt = 0; attempt < 5; attempt++)
@@ -104,7 +104,7 @@ public sealed class HardeningTests : IClassFixture<ApiFactory>
 
         var renterLog = _factory.SecurityLog.Entries.Where(entry => entry.Message.Contains($"user {renter.UserId} ")).ToList();
         Assert.Equal(5, renterLog.Count(entry => entry.EventId == 1003)); // wrong password
-        Assert.Contains(renterLog, entry => entry.EventId == 1005);       // locked
+        Assert.Contains(renterLog, entry => entry.EventId == 1007);       // password attempts paused
 
         // A signed-in renter trying an admin endpoint: 403 and logged.
         var other = await _factory.CreateUserAsync("Renter");

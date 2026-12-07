@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
 
@@ -30,16 +31,41 @@ public sealed partial class SecurityEvents
     public void WrongMfaCode(int userId, string method) => LogWrongMfaCode(_logger, userId, method, Ip);
     public void AccountLocked(int userId, int minutes) => LogAccountLocked(_logger, userId, minutes, Ip);
     public void LockedAttempt(int userId) => LogLockedAttempt(_logger, userId, Ip);
+    public void PasswordPaused(int? userId, int minutes) => LogPasswordPaused(_logger, userId?.ToString() ?? "unknown", minutes, Ip);
+    public void PausedPasswordAttempt() => LogPausedPasswordAttempt(_logger, Ip);
     public void MfaEnabled(int userId) => LogMfaEnabled(_logger, userId, Ip);
     public void MfaDisabled(int userId) => LogMfaDisabled(_logger, userId, Ip);
     public void RecoveryCodeUsed(int userId) => LogRecoveryCodeUsed(_logger, userId, Ip);
     public void RecoveryCodesReplaced(int userId) => LogRecoveryCodesReplaced(_logger, userId, Ip);
     public void MfaResetByAdmin(int adminId, int userId) => LogMfaResetByAdmin(_logger, adminId, userId, Ip);
     public void SessionRejected(string reason) => LogSessionRejected(_logger, reason, Ip);
-    public void AccessDenied(string? userId, string path) => LogAccessDenied(_logger, userId ?? "anonymous", path, Ip);
-    public void RateLimited(string path) => LogRateLimited(_logger, path, Ip);
-    public void UploadRejected(int userId, string fileName) => LogUploadRejected(_logger, userId, fileName, Ip);
+    public void AccessDenied(string? userId, string path) => LogAccessDenied(_logger, Clean(userId ?? "anonymous"), Clean(path), Ip);
+    public void RateLimited(string path) => LogRateLimited(_logger, Clean(path), Ip);
+    public void UploadRejected(int userId, string fileName) => LogUploadRejected(_logger, userId, Clean(fileName), Ip);
     public void CompanyReviewed(int adminId, int companyId, string status) => LogCompanyReviewed(_logger, adminId, companyId, status, Ip);
+
+    /// <summary>
+    /// Text that comes from the client (file names, URL paths) is logged with control characters such as line
+    /// breaks replaced by "?", and shortened, so it can't add fake lines to a text log.
+    /// </summary>
+    public static string Clean(string? value, int maxLength = 200)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return string.Empty;
+        }
+
+        var shortened = value.Length > maxLength ? value[..maxLength] + "..." : value;
+        return string.Create(shortened.Length, shortened, (span, source) =>
+        {
+            for (var i = 0; i < source.Length; i++)
+            {
+                span[i] = char.IsControl(source[i]) || char.GetUnicodeCategory(source[i]) is UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator
+                    ? '?'
+                    : source[i];
+            }
+        });
+    }
 
     [LoggerMessage(1000, LogLevel.Information, "Security: user {UserId} registered as {Role} from {Ip}")]
     private static partial void LogRegistered(ILogger logger, int userId, string role, string ip);
@@ -56,11 +82,17 @@ public sealed partial class SecurityEvents
     [LoggerMessage(1004, LogLevel.Warning, "Security: wrong {Method} for user {UserId} from {Ip}")]
     private static partial void LogWrongMfaCode(ILogger logger, int userId, string method, string ip);
 
-    [LoggerMessage(1005, LogLevel.Warning, "Security: user {UserId} locked for {Minutes} minutes after repeated failures, last from {Ip}")]
+    [LoggerMessage(1005, LogLevel.Warning, "Security: user {UserId} locked for {Minutes} minutes after repeated wrong codes, last from {Ip}")]
     private static partial void LogAccountLocked(ILogger logger, int userId, int minutes, string ip);
 
-    [LoggerMessage(1006, LogLevel.Warning, "Security: sign-in attempt on locked user {UserId} from {Ip}")]
+    [LoggerMessage(1006, LogLevel.Warning, "Security: attempt on locked user {UserId} from {Ip}")]
     private static partial void LogLockedAttempt(ILogger logger, int userId, string ip);
+
+    [LoggerMessage(1007, LogLevel.Warning, "Security: password attempts for user {UserId} from {Ip} paused for {Minutes} minutes after repeated failures")]
+    private static partial void LogPasswordPaused(ILogger logger, string userId, int minutes, string ip);
+
+    [LoggerMessage(1008, LogLevel.Warning, "Security: password attempt while paused from {Ip}")]
+    private static partial void LogPausedPasswordAttempt(ILogger logger, string ip);
 
     [LoggerMessage(1010, LogLevel.Information, "Security: user {UserId} turned on two-step verification from {Ip}")]
     private static partial void LogMfaEnabled(ILogger logger, int userId, string ip);

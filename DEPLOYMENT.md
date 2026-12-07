@@ -42,7 +42,7 @@ Never use the passwords from the README here: they are public. Keep the real one
 
 ## 4. Upload
 
-Open the website → **Files**, upload `geargrid.zip`, and click **Unzip** on its row. Choose `/wwwroot` as the target folder and tick both **Overwrite existing files in the target** and **Restart application pool before extracting**. Afterwards `web.config` must be directly inside `/wwwroot`. (A second `wwwroot` inside it is correct.) Delete the zip, then use **Scripting** → **Restart application**.
+In the file manager, upload `geargrid.zip` into the site's `wwwroot` folder and extract it there, so `web.config` is directly inside `wwwroot`. (A second `wwwroot` inside it is correct.) Delete the zip, then restart the application.
 
 The first start creates the tables, categories, admin account and demo listings.
 
@@ -60,7 +60,7 @@ On the free plan, support activates HTTPS after the site is uploaded: open a sup
 
 ## Updating the site
 
-Build a new package and repeat step 4, with both boxes ticked. Never delete these folders on the server:
+Build a new package, **stop the website**, extract the zip over the old files, and start it again. Never delete these folders on the server:
 
 - `App_Data/keys`: encrypts the authenticator secrets. Without it, nobody with two-step verification can sign in.
 - `wwwroot/images/equipment`: photos uploaded by providers.
@@ -73,7 +73,6 @@ Database changes are applied automatically at startup.
 |---|---|
 | Error 500.30 | A setting is missing or wrong. The control panel's **Logs** page names it. |
 | Error 400 "Invalid Hostname" | `AllowedHosts` doesn't match the site's address |
-| The host's default page | The zip wasn't extracted, or went to a folder other than `/wwwroot` |
 | Error 403 | The files aren't directly inside `wwwroot` |
 | No listings | `Seed__DemoPassword` wasn't set when the app started; add it and restart |
 | First page is slow | The free plan stops the app after about 3 idle hours. Open it a few minutes before a demo. |

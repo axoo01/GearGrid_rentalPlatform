@@ -7,6 +7,9 @@
 
 .field {
   display: grid;
+  // Keep rows at their natural height. Without this, a field stretched to match a taller
+  // neighbour (one with a hint or an error) hands the extra height to its input.
+  align-content: start;
   gap: var(--space-2);
 
   &__label {

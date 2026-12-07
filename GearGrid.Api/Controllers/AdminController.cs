@@ -222,7 +222,7 @@ public sealed class AdminController : ApiControllerBase
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> ResetUserMfa(int id, [FromServices] ILogger<AdminController> logger, CancellationToken cancellationToken)
+    public async Task<IActionResult> ResetUserMfa(int id, [FromServices] SecurityEvents security, CancellationToken cancellationToken)
     {
         var user = await _context.Users.SingleOrDefaultAsync(candidate => candidate.UserId == id, cancellationToken);
         if (user is null)
@@ -238,7 +238,7 @@ public sealed class AdminController : ApiControllerBase
         UserSecurity.ClearMfa(user);
         _context.RecoveryCodes.RemoveRange(_context.RecoveryCodes.Where(code => code.UserId == id));
         await _context.SaveChangesAsync(cancellationToken);
-        logger.LogWarning("Admin {AdminId} reset two-step verification for user {UserId}", CurrentUserId(), id);
+        security.MfaResetByAdmin(CurrentUserId(), id);
 
         return NoContent();
     }
@@ -339,6 +339,7 @@ public sealed class AdminController : ApiControllerBase
         company.VerifiedByAdminId = CurrentUserId();
         company.AdminNotes = NormalizeOptional(notes);
         await _context.SaveChangesAsync(cancellationToken);
+        HttpContext.RequestServices.GetRequiredService<SecurityEvents>().CompanyReviewed(CurrentUserId(), companyId, status);
 
         var dto = await _context.Companies.AsNoTracking()
             .Where(item => item.CompanyId == companyId)

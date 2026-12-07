@@ -24,13 +24,20 @@ public sealed class AuthController : ApiControllerBase
 {
     private const string InvalidCredentials = "Invalid email or password.";
 
+    /// <summary>
+    /// Checked when the email is unknown, so that answer takes as long as a wrong password and response times
+    /// don't reveal which emails have accounts.
+    /// </summary>
+    private static readonly string UnknownAccountHash = new PasswordHasher<User>().HashPassword(new User(), Guid.NewGuid().ToString());
+
     private readonly ApplicationDbContext _context;
     private readonly AuthTokenService _tokens;
     private readonly TotpService _totp;
     private readonly RecoveryCodeService _recoveryCodes;
     private readonly LoginGuard _guard;
+    private readonly PasswordThrottle _passwordThrottle;
     private readonly AuthSecurityOptions _options;
-    private readonly ILogger<AuthController> _logger;
+    private readonly SecurityEvents _security;
     private readonly PasswordHasher<User> _passwordHasher = new();
 
     public AuthController(
@@ -39,16 +46,18 @@ public sealed class AuthController : ApiControllerBase
         TotpService totp,
         RecoveryCodeService recoveryCodes,
         LoginGuard guard,
+        PasswordThrottle passwordThrottle,
         IOptions<AuthSecurityOptions> options,
-        ILogger<AuthController> logger)
+        SecurityEvents security)
     {
         _context = context;
         _tokens = tokens;
         _totp = totp;
         _recoveryCodes = recoveryCodes;
         _guard = guard;
+        _passwordThrottle = passwordThrottle;
         _options = options.Value;
-        _logger = logger;
+        _security = security;
     }
 
     /// <summary>
@@ -90,12 +99,20 @@ public sealed class AuthController : ApiControllerBase
             return ConflictProblem("An account with this email already exists.");
         }
 
-        return CreatedAtAction(nameof(Me), null, NextStepAfterPassword(user));
+        _security.Registered(user.UserId, user.Role);
+        var next = NextStepAfterPassword(user);
+        if (next.Status == LoginStatus.Authenticated)
+        {
+            _security.SignedIn(user.UserId, AuthConstants.PasswordMethod);
+        }
+
+        return CreatedAtAction(nameof(Me), null, next);
     }
 
     /// <summary>
     /// Step 1: email and password. Returns a session, or an MFA token for step 2 (<c>MfaRequired</c>) or for
-    /// setup (<c>MfaSetupRequired</c>). Five wrong passwords or codes in a row lock the account (423).
+    /// setup (<c>MfaSetupRequired</c>). Five wrong passwords in a row for one email from one IP pause that pair
+    /// (429); other IPs are unaffected. 423 only after a correct password, when wrong codes locked the account.
     /// </summary>
     [HttpPost("login")]
     [EnableRateLimiting(AuthConstants.AuthRateLimitPolicy)]
@@ -106,36 +123,58 @@ public sealed class AuthController : ApiControllerBase
     public async Task<ActionResult<LoginResponse>> Login(LoginRequest request, CancellationToken cancellationToken)
     {
         var normalizedEmail = NormalizeEmail(request.Email);
+        var clientIp = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+        // Checked before the account is looked up, so the answer is the same whether or not the email exists.
+        var attempt = _passwordThrottle.TryBegin(normalizedEmail, clientIp);
+        if (!attempt.IsAllowed)
+        {
+            _security.PausedPasswordAttempt();
+            return TooManyAttemptsProblem(attempt.MinutesLeft);
+        }
+
         var user = await _context.Users
             .SingleOrDefaultAsync(candidate => candidate.Email.ToLower() == normalizedEmail, cancellationToken);
 
-        if (user is null)
+        var passwordHash = user?.PasswordHash ?? UnknownAccountHash;
+        var passwordIsRight = _passwordHasher.VerifyHashedPassword(user ?? new User(), passwordHash, request.Password)
+            != PasswordVerificationResult.Failed;
+
+        if (user is null || !passwordIsRight)
         {
+            if (user is null)
+            {
+                _security.UnknownAccount();
+            }
+            else
+            {
+                _security.WrongPassword(user.UserId);
+            }
+
+            if (attempt.IsLast)
+            {
+                _security.PasswordPaused(user?.UserId, _options.LockoutMinutes);
+                return TooManyAttemptsProblem(_options.LockoutMinutes);
+            }
+
             return UnauthorizedProblem(InvalidCredentials);
         }
 
-        // Checked before the password, so a locked account can't be used to keep guessing.
-        if (_guard.LockedMinutesLeft(user) is { } minutesLeft)
-        {
-            return LockedProblem(minutesLeft);
-        }
+        _passwordThrottle.Succeeded(normalizedEmail, clientIp);
 
-        if (_passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.Password) == PasswordVerificationResult.Failed)
+        // Only someone who knows the password learns that wrong codes have locked the account.
+        if (await _guard.LockedMinutesLeftAsync(user.UserId, cancellationToken) is { } minutesLeft)
         {
-            var locked = _guard.RegisterFailure(user);
-            await _context.SaveChangesAsync(cancellationToken);
-            _logger.LogWarning("Failed password for user {UserId}{Locked}", user.UserId, locked ? "; account locked" : "");
-            return locked ? LockedProblem(_options.LockoutMinutes) : UnauthorizedProblem(InvalidCredentials);
+            _security.LockedAttempt(user.UserId);
+            return LockedProblem(minutesLeft);
         }
 
         var next = NextStepAfterPassword(user);
         if (next.Status == LoginStatus.Authenticated)
         {
-            _guard.RegisterSuccess(user);
+            _security.SignedIn(user.UserId, AuthConstants.PasswordMethod);
         }
 
-        // MFA steps keep the failure count: wrong codes after a right password still count towards lockout.
-        await _context.SaveChangesAsync(cancellationToken);
         return Ok(next);
     }
 
@@ -160,54 +199,37 @@ public sealed class AuthController : ApiControllerBase
             return UnauthorizedProblem("Sign in with your password first.");
         }
 
-        if (_guard.LockedMinutesLeft(user) is { } minutesLeft)
-        {
-            return LockedProblem(minutesLeft);
-        }
-
         var usingRecoveryCode = !string.IsNullOrWhiteSpace(request.RecoveryCode);
         if (!usingRecoveryCode && TotpService.NormalizeCode(request.Code) is null)
         {
             return FieldProblem("code", "Enter the 6-digit code from your authenticator app.");
         }
 
-        bool accepted;
-        if (usingRecoveryCode)
+        if (await _guard.TryBeginAttemptAsync(user.UserId, cancellationToken) is { } minutesLeft)
         {
-            accepted = await _recoveryCodes.TryRedeemAsync(user, request.RecoveryCode, cancellationToken);
+            _security.LockedAttempt(user.UserId);
+            return LockedProblem(minutesLeft);
         }
-        else
-        {
-            accepted = _totp.TryVerify(_totp.Unprotect(user.TotpSecretProtected), request.Code, user.TotpLastUsedTimeStep, out var step);
-            if (accepted)
-            {
-                user.TotpLastUsedTimeStep = step;
-            }
-        }
+
+        var accepted = usingRecoveryCode
+            ? await _recoveryCodes.TryRedeemAsync(user, request.RecoveryCode, cancellationToken)
+            : await TryUseAuthenticatorCodeAsync(user, request.Code, cancellationToken);
 
         if (!accepted)
         {
-            var locked = _guard.RegisterFailure(user);
-            await _context.SaveChangesAsync(cancellationToken);
-            _logger.LogWarning("Failed MFA {Method} for user {UserId}{Locked}",
-                usingRecoveryCode ? "recovery code" : "code", user.UserId, locked ? "; account locked" : "");
-            if (locked)
-            {
-                return LockedProblem(_options.LockoutMinutes);
-            }
-
-            return usingRecoveryCode
+            _security.WrongMfaCode(user.UserId, usingRecoveryCode ? "recovery code" : "authenticator code");
+            return await FailedAttemptAsync(user.UserId, usingRecoveryCode
                 ? FieldProblem("recoveryCode", "That recovery code isn't valid or has already been used.")
-                : FieldProblem("code", "That code isn't valid. Codes change every 30 seconds; try the current one.");
+                : FieldProblem("code", "That code isn't valid. Codes change every 30 seconds; try the current one."), cancellationToken);
         }
 
-        _guard.RegisterSuccess(user);
-        await _context.SaveChangesAsync(cancellationToken);
+        await _guard.RegisterSuccessAsync(user.UserId, cancellationToken);
         if (usingRecoveryCode)
         {
-            _logger.LogInformation("User {UserId} signed in with a recovery code", user.UserId);
+            _security.RecoveryCodeUsed(user.UserId);
         }
 
+        _security.SignedIn(user.UserId, usingRecoveryCode ? "password + recovery code" : "password + authenticator code");
         return Ok(_tokens.Authenticated(user, AuthConstants.MfaMethod));
     }
 
@@ -272,32 +294,48 @@ public sealed class AuthController : ApiControllerBase
             return ConflictProblem("Two-step verification is already on.");
         }
 
-        if (user.TotpSecretProtected is null)
+        if (user.TotpSecretProtected is not { } protectedSecret)
         {
             return ConflictProblem("Start setup first to get a QR code.");
         }
 
-        if (_guard.LockedMinutesLeft(user) is { } minutesLeft)
+        if (await _guard.TryBeginAttemptAsync(user.UserId, cancellationToken) is { } minutesLeft)
         {
             return LockedProblem(minutesLeft);
         }
 
-        if (!_totp.TryVerify(_totp.Unprotect(user.TotpSecretProtected), request.Code, null, out var step))
+        if (!_totp.TryVerify(_totp.Unprotect(protectedSecret), request.Code, null, out var step))
         {
-            var locked = _guard.RegisterFailure(user);
-            await _context.SaveChangesAsync(cancellationToken);
-            return locked
-                ? LockedProblem(_options.LockoutMinutes)
-                : FieldProblem("code", "That code doesn't match. Check the app shows GearGrid and enter the current code.");
+            _security.WrongMfaCode(user.UserId, "setup code");
+            return await FailedAttemptAsync(user.UserId,
+                FieldProblem("code", "That code doesn't match. Check the app shows GearGrid and enter the current code."), cancellationToken);
         }
 
-        user.TwoFactorEnabled = true;
-        user.TotpLastUsedTimeStep = step;
-        user.SecurityStamp = UserSecurity.NewStamp();
-        _guard.RegisterSuccess(user);
+        await _guard.RegisterSuccessAsync(user.UserId, cancellationToken);
+
+        // Turn MFA on in one conditional UPDATE: only if it's still off and still has the key this code was checked
+        // against. A second request at the same time, or a new setup started in another window, gets 409 instead
+        // of creating a second set of recovery codes.
+        var stamp = UserSecurity.NewStamp();
+        var enabled = await _context.Users
+            .Where(candidate => candidate.UserId == user.UserId
+                && !candidate.TwoFactorEnabled
+                && candidate.TotpSecretProtected == protectedSecret)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(candidate => candidate.TwoFactorEnabled, true)
+                .SetProperty(candidate => candidate.TotpLastUsedTimeStep, step)
+                .SetProperty(candidate => candidate.SecurityStamp, stamp), cancellationToken);
+        if (enabled == 0)
+        {
+            return ConflictProblem("Two-step verification was changed in another window. Reload the page and try again.");
+        }
+
+        // The tracked copy doesn't see that UPDATE; reload it so the new session carries the new stamp.
+        await _context.Entry(user).ReloadAsync(cancellationToken);
+
         var codes = await _recoveryCodes.ReplaceCodesAsync(user, cancellationToken);
         await _context.SaveChangesAsync(cancellationToken);
-        _logger.LogInformation("User {UserId} turned on two-step verification", user.UserId);
+        _security.MfaEnabled(user.UserId);
 
         return Ok(new MfaEnabledResponse
         {
@@ -308,7 +346,7 @@ public sealed class AuthController : ApiControllerBase
 
     /// <summary>
     /// Turns MFA off (Renters only; Admin and Provider accounts must keep it). Needs the password and a current
-    /// code. Other sessions are signed out and a new session is returned.
+    /// code; wrong ones count towards the lockout. Other sessions are signed out and a new session is returned.
     /// </summary>
     [HttpPost("mfa/disable")]
     [EnableRateLimiting(AuthConstants.AuthRateLimitPolicy)]
@@ -318,6 +356,7 @@ public sealed class AuthController : ApiControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status423Locked)]
     public async Task<ActionResult<AuthResponse>> DisableMfa(MfaDisableRequest request, CancellationToken cancellationToken)
     {
         var user = await FindCurrentUserAsync(cancellationToken);
@@ -336,25 +375,37 @@ public sealed class AuthController : ApiControllerBase
             return ConflictProblem("Two-step verification is already off.");
         }
 
+        if (await _guard.TryBeginAttemptAsync(user.UserId, cancellationToken) is { } minutesLeft)
+        {
+            _security.LockedAttempt(user.UserId);
+            return LockedProblem(minutesLeft);
+        }
+
         if (_passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.Password) == PasswordVerificationResult.Failed)
         {
-            return FieldProblem("password", "That password isn't right.");
+            _security.WrongPassword(user.UserId);
+            return await FailedAttemptAsync(user.UserId, FieldProblem("password", "That password isn't right."), cancellationToken);
         }
 
-        if (!_totp.TryVerify(_totp.Unprotect(user.TotpSecretProtected), request.Code, user.TotpLastUsedTimeStep, out _))
+        if (!await TryUseAuthenticatorCodeAsync(user, request.Code, cancellationToken))
         {
-            return FieldProblem("code", "That code isn't valid.");
+            _security.WrongMfaCode(user.UserId, "authenticator code");
+            return await FailedAttemptAsync(user.UserId, FieldProblem("code", "That code isn't valid."), cancellationToken);
         }
 
+        await _guard.RegisterSuccessAsync(user.UserId, cancellationToken);
         UserSecurity.ClearMfa(user);
         _context.RecoveryCodes.RemoveRange(_context.RecoveryCodes.Where(code => code.UserId == user.UserId));
         await _context.SaveChangesAsync(cancellationToken);
-        _logger.LogInformation("User {UserId} turned off two-step verification", user.UserId);
+        _security.MfaDisabled(user.UserId);
 
         return Ok(_tokens.CreateSession(user, AuthConstants.PasswordMethod));
     }
 
-    /// <summary>Replaces the recovery codes (the old ones stop working). Needs a current authenticator code.</summary>
+    /// <summary>
+    /// Replaces the recovery codes (the old ones stop working). Needs a current authenticator code; wrong ones count
+    /// towards the lockout.
+    /// </summary>
     [HttpPost("mfa/recovery-codes")]
     [EnableRateLimiting(AuthConstants.AuthRateLimitPolicy)]
     [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
@@ -362,6 +413,7 @@ public sealed class AuthController : ApiControllerBase
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status423Locked)]
     public async Task<ActionResult<RecoveryCodesResponse>> RegenerateRecoveryCodes(MfaCodeRequest request, CancellationToken cancellationToken)
     {
         var user = await FindCurrentUserAsync(cancellationToken);
@@ -375,15 +427,22 @@ public sealed class AuthController : ApiControllerBase
             return ConflictProblem("Turn on two-step verification first.");
         }
 
-        if (!_totp.TryVerify(_totp.Unprotect(user.TotpSecretProtected), request.Code, user.TotpLastUsedTimeStep, out var step))
+        if (await _guard.TryBeginAttemptAsync(user.UserId, cancellationToken) is { } minutesLeft)
         {
-            return FieldProblem("code", "That code isn't valid.");
+            _security.LockedAttempt(user.UserId);
+            return LockedProblem(minutesLeft);
         }
 
-        user.TotpLastUsedTimeStep = step;
+        if (!await TryUseAuthenticatorCodeAsync(user, request.Code, cancellationToken))
+        {
+            _security.WrongMfaCode(user.UserId, "authenticator code");
+            return await FailedAttemptAsync(user.UserId, FieldProblem("code", "That code isn't valid."), cancellationToken);
+        }
+
+        await _guard.RegisterSuccessAsync(user.UserId, cancellationToken);
         var codes = await _recoveryCodes.ReplaceCodesAsync(user, cancellationToken);
         await _context.SaveChangesAsync(cancellationToken);
-        _logger.LogInformation("User {UserId} replaced their recovery codes", user.UserId);
+        _security.RecoveryCodesReplaced(user.UserId);
 
         return Ok(new RecoveryCodesResponse { RecoveryCodes = codes });
     }
@@ -425,6 +484,27 @@ public sealed class AuthController : ApiControllerBase
             : _tokens.Authenticated(user, AuthConstants.PasswordMethod);
     }
 
+    /// <summary>
+    /// Checks a code from the user's authenticator app and records its time step in the same database update, so
+    /// the code can't be used again, even by a request running at the same moment.
+    /// </summary>
+    private async Task<bool> TryUseAuthenticatorCodeAsync(User user, string? code, CancellationToken cancellationToken) =>
+        user.TotpSecretProtected is { } protectedSecret
+        && _totp.TryVerify(_totp.Unprotect(protectedSecret), code, user.TotpLastUsedTimeStep, out var step)
+        && await _guard.TryUseTotpStepAsync(user.UserId, step, cancellationToken);
+
+    /// <summary>Records a failed second-factor attempt: the given problem, or 423 when this failure locked the account.</summary>
+    private async Task<ActionResult> FailedAttemptAsync(int userId, ActionResult problem, CancellationToken cancellationToken)
+    {
+        if (!await _guard.RegisterFailureAsync(userId, cancellationToken))
+        {
+            return problem;
+        }
+
+        _security.AccountLocked(userId, _options.LockoutMinutes);
+        return LockedProblem(_options.LockoutMinutes);
+    }
+
     private async Task<User?> FindCurrentUserAsync(CancellationToken cancellationToken)
     {
         return int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)
@@ -443,6 +523,9 @@ public sealed class AuthController : ApiControllerBase
 
     private ObjectResult LockedProblem(int minutesLeft) =>
         Problem(detail: _guard.LockedMessage(minutesLeft), statusCode: StatusCodes.Status423Locked);
+
+    private ObjectResult TooManyAttemptsProblem(int minutesLeft) =>
+        Problem(detail: _guard.LockedMessage(minutesLeft), statusCode: StatusCodes.Status429TooManyRequests);
 
     private static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
 

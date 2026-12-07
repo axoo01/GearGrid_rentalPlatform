@@ -70,11 +70,21 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
+// Browsers may only call the API from these origins (the Angular app). Set Cors:AllowedOrigins per environment;
+// the app sends the JWT in the Authorization header, not cookies, so credentials are not allowed.
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+if (allowedOrigins.Length == 0 || allowedOrigins.Any(origin => origin.Trim() == "*"))
+{
+    throw new InvalidOperationException("Configure Cors:AllowedOrigins with the Angular app's exact origin(s); '*' is not allowed.");
+}
+
 builder.Services.AddCors(options => options.AddPolicy("AllowAngularClient", policy =>
-    policy.WithOrigins("http://localhost:4200")
-        .AllowAnyHeader()
-        .AllowAnyMethod()
-        .AllowCredentials()));
+    policy.WithOrigins(allowedOrigins)
+        .WithMethods("GET", "POST", "PUT", "DELETE")
+        .WithHeaders("Authorization", "Content-Type")));
+
+// Don't advertise the server software.
+builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
 
 // Two JWT schemes signed with the same key but with different audiences:
 // - "Bearer": normal sessions, accepted by every protected endpoint;
@@ -90,6 +100,7 @@ TokenValidationParameters TokenParameters(string audience) => new()
     ValidateIssuerSigningKey = true,
     IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
     ValidateLifetime = true,
+    RequireExpirationTime = true,
     ClockSkew = TimeSpan.FromSeconds(30)
 };
 
@@ -107,14 +118,16 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 builder.Services.AddAuthorization();
 
 // Check token lifetimes against the same clock that issues them (TimeProvider), so issuing and validating agree.
+// A token without an expiry is rejected: replacing the default validator also replaces its RequireExpirationTime check.
 foreach (var scheme in new[] { JwtBearerDefaults.AuthenticationScheme, AuthConstants.MfaPendingScheme })
 {
     builder.Services.AddOptions<JwtBearerOptions>(scheme).PostConfigure<TimeProvider>((options, time) =>
         options.TokenValidationParameters.LifetimeValidator = (notBefore, expires, _, parameters) =>
         {
             var now = time.GetUtcNow().UtcDateTime;
-            return (notBefore is null || notBefore.Value <= now + parameters.ClockSkew)
-                && (expires is null || expires.Value >= now - parameters.ClockSkew);
+            return expires is not null
+                && (notBefore is null || notBefore.Value <= now + parameters.ClockSkew)
+                && expires.Value >= now - parameters.ClockSkew;
         });
 }
 
@@ -125,14 +138,32 @@ builder.Services.AddScoped<AuthTokenService>();
 builder.Services.AddScoped<TotpService>();
 builder.Services.AddScoped<RecoveryCodeService>();
 builder.Services.AddScoped<LoginGuard>();
+builder.Services.AddSingleton<PasswordThrottle>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<SecurityEvents>();
 
-// Data Protection encrypts the TOTP secrets. In production the key ring MUST be persisted (and shared between
-// instances), otherwise a redeploy loses the keys and every enrolled user is locked out of MFA.
+// The security audit trail is also saved to the SecurityAuditLogs table, in the background, so it survives restarts
+// and hosts that discard console output.
+builder.Services.AddSingleton<SecurityAuditQueue>();
+builder.Services.AddSingleton<ILoggerProvider, SecurityAuditLoggerProvider>();
+builder.Services.AddHostedService<SecurityAuditWriter>();
+builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationMiddlewareResultHandler, AuditingAuthorizationResultHandler>();
+
+// Data Protection encrypts the TOTP secrets. Outside Development the key ring MUST be persisted (and shared between
+// instances), otherwise a restart or redeploy loses the keys and every enrolled user is locked out of MFA. So the
+// app refuses to start without DataProtection:KeysPath rather than fail later at sign-in.
 var dataProtection = builder.Services.AddDataProtection().SetApplicationName("GearGrid");
 var keysPath = builder.Configuration["DataProtection:KeysPath"];
 if (!string.IsNullOrWhiteSpace(keysPath))
 {
-    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+    // A relative path is inside the app's folder.
+    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(builder.Environment.ContentRootPath, keysPath)));
+}
+else if (!builder.Environment.IsDevelopment())
+{
+    throw new InvalidOperationException(
+        "Configure DataProtection:KeysPath (a folder that survives restarts and redeploys). Without it the keys that " +
+        "encrypt authenticator secrets are lost on restart and nobody with two-step verification can sign in.");
 }
 
 var authRequestsPerMinute = builder.Configuration.GetValue<int?>($"{AuthSecurityOptions.SectionName}:AuthRequestsPerMinute") ?? 10;
@@ -150,6 +181,7 @@ builder.Services.AddRateLimiter(options =>
             }));
     options.OnRejected = async (context, cancellationToken) =>
     {
+        context.HttpContext.RequestServices.GetRequiredService<SecurityEvents>().RateLimited(context.HttpContext.Request.Path);
         context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
         await context.HttpContext.RequestServices.GetRequiredService<IProblemDetailsService>().WriteAsync(new ProblemDetailsContext
         {
@@ -175,9 +207,16 @@ await using (var scope = app.Services.CreateAsyncScope())
     await DbInitializer.SeedAsync(context, adminPassword, app.Logger);
 }
 
+// Demo providers, listings and a renter. Development uses the passwords in the README; a hosted demo gets them only
+// when Seed:DemoPassword is set, and then every demo account uses that private password.
+var demoPassword = builder.Configuration["Seed:DemoPassword"];
 if (app.Environment.IsDevelopment())
 {
-    await DevDataSeeder.SeedAsync(app.Services);
+    await DemoDataSeeder.SeedAsync(app.Services);
+}
+else if (!string.IsNullOrWhiteSpace(demoPassword))
+{
+    await DemoDataSeeder.SeedAsync(app.Services, demoPassword);
 }
 
 // Configure the HTTP request pipeline.
@@ -195,6 +234,9 @@ else
     app.UseHsts();
 }
 
+// Security headers on every response (see SecurityHeaders for what each one does).
+app.UseMiddleware<SecurityHeaders>();
+
 // Body-less error responses (401/403 from JWT auth, unmatched routes, 405) get a ProblemDetails body too.
 app.UseStatusCodePages();
 
@@ -202,7 +244,18 @@ app.UseHttpsRedirection();
 
 app.UseRouting();
 app.UseCors("AllowAngularClient");
-app.UseStaticFiles();
+app.UseClientApp();
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = file =>
+    {
+        // index.html names the current build's files, so browsers must re-check it after every deployment.
+        if (file.Context.Request.Path == ClientApp.IndexPath)
+        {
+            file.Context.Response.Headers.CacheControl = "no-cache";
+        }
+    }
+});
 app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();

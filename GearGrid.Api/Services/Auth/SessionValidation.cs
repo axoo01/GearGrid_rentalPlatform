@@ -19,17 +19,20 @@ public static class SessionValidation
     /// </summary>
     public static async Task ValidateSessionAsync(TokenValidatedContext context)
     {
+        var services = context.HttpContext.RequestServices;
         var user = await LoadMatchingUserAsync(context);
         if (user is null)
         {
+            services.GetRequiredService<SecurityEvents>().SessionRejected("signed out or security settings changed");
             context.Fail("This session has ended. Sign in again.");
             return;
         }
 
-        var options = context.HttpContext.RequestServices.GetRequiredService<IOptions<AuthSecurityOptions>>().Value;
+        var options = services.GetRequiredService<IOptions<AuthSecurityOptions>>().Value;
         var method = context.Principal?.FindFirstValue(AuthConstants.AuthMethodClaim);
         if (options.IsMfaRequired(user.Role) && method != AuthConstants.MfaMethod)
         {
+            services.GetRequiredService<SecurityEvents>().SessionRejected($"{user.Role} session without two-step verification");
             context.Fail("This account must sign in with two-step verification.");
         }
     }

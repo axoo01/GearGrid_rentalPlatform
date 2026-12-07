@@ -33,19 +33,21 @@ type SetupState =
       }
       @case ('scan') {
         <ol class="setup__steps">
-          <li>Install an authenticator app such as Google Authenticator or Microsoft Authenticator.</li>
+          <li>Install an authenticator app, such as Google Authenticator, Microsoft Authenticator, Authy or 1Password.</li>
           <li>In the app, add an account and scan this QR code.</li>
         </ol>
 
         <div class="setup__qr">
-          <img [src]="current.setup.qrCodeDataUri" width="184" height="184" alt="QR code to add GearGrid to your authenticator app" />
+          <img [src]="current.setup.qrCodeDataUri" alt="QR code to add GearGrid to your authenticator app" />
         </div>
 
         <details class="setup__manual">
           <summary>Can't scan? Enter a key instead</summary>
-          <p>Choose "Enter a setup key", use your email as the account name, and type:</p>
+          <p>In the app choose "Enter a setup key", use your email as the account name, keep <strong>Time based</strong> selected, and type:</p>
           <code class="setup__key">{{ current.setup.manualEntryKey }}</code>
         </details>
+
+        <p class="setup__offline">The app makes codes on your phone, so it works without internet or mobile signal.</p>
 
         <form class="setup__form" [formGroup]="form" (ngSubmit)="confirm()" novalidate>
           @if (formError(); as message) {
@@ -91,12 +93,15 @@ type SetupState =
     }
     .setup__qr {
       justify-self: center;
+      max-width: 100%;
       padding: var(--space-3);
       border-radius: var(--radius-md);
       background: var(--paper-bg); /* QR codes need a light quiet zone in both themes */
       line-height: 0;
     }
-    .setup__qr img { display: block; image-rendering: pixelated; }
+    /* Natural size (crisp squares); only shrinks if the screen is narrower than the image */
+    .setup__qr img { display: block; max-width: 100%; height: auto; image-rendering: pixelated; }
+    .setup__offline { color: var(--text-tertiary); font-size: var(--fs-xs); }
     .setup__manual { color: var(--text-secondary); font-size: var(--fs-sm); }
     .setup__manual summary { cursor: pointer; color: var(--text-primary); font-weight: var(--fw-medium); }
     .setup__manual p { margin-top: var(--space-2); }

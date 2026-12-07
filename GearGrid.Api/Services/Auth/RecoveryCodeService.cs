@@ -57,7 +57,10 @@ public sealed class RecoveryCodeService
         return codes;
     }
 
-    /// <summary>Marks a matching unused code as used and returns true. Call SaveChangesAsync afterwards.</summary>
+    /// <summary>
+    /// Marks a matching unused code as used and returns true. Saved straight away with one conditional UPDATE
+    /// ("only if still unused"), so two requests with the same code can't both succeed.
+    /// </summary>
     public async Task<bool> TryRedeemAsync(User user, string? code, CancellationToken cancellationToken)
     {
         var normalized = Normalize(code);
@@ -67,19 +70,22 @@ public sealed class RecoveryCodeService
         }
 
         var unused = await _context.RecoveryCodes
+            .AsNoTracking()
             .Where(candidate => candidate.UserId == user.UserId && candidate.UsedAt == null)
+            .Select(candidate => new { candidate.RecoveryCodeId, candidate.CodeHash })
             .ToListAsync(cancellationToken);
 
-        foreach (var candidate in unused)
+        var match = unused.FirstOrDefault(candidate =>
+            _hasher.VerifyHashedPassword(user, candidate.CodeHash, normalized) != PasswordVerificationResult.Failed);
+        if (match is null)
         {
-            if (_hasher.VerifyHashedPassword(user, candidate.CodeHash, normalized) != PasswordVerificationResult.Failed)
-            {
-                candidate.UsedAt = _time.GetUtcNow().UtcDateTime;
-                return true;
-            }
+            return false;
         }
 
-        return false;
+        DateTime? usedAt = _time.GetUtcNow().UtcDateTime;
+        return await _context.RecoveryCodes
+            .Where(candidate => candidate.RecoveryCodeId == match.RecoveryCodeId && candidate.UsedAt == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(candidate => candidate.UsedAt, usedAt), cancellationToken) == 1;
     }
 
     public Task<int> CountUnusedAsync(int userId, CancellationToken cancellationToken) =>

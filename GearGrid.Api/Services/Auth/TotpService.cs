@@ -12,7 +12,9 @@ public sealed class TotpService
 {
     public const string Issuer = "GearGrid";
     private const int SecretBytes = 20; // 160 bits, as recommended by RFC 4226
-    private const int QrPixelsPerModule = 6;
+    // 4px per QR square gives an image of about 270px that the client shows at its natural size.
+    // Scaling a QR code to a non-integer size makes squares uneven and harder for phone cameras to read.
+    private const int QrPixelsPerModule = 4;
 
     private readonly IDataProtector _protector;
     private readonly TimeProvider _time;

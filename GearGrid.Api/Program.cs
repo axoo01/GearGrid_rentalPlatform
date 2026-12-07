@@ -100,6 +100,7 @@ TokenValidationParameters TokenParameters(string audience) => new()
     ValidateIssuerSigningKey = true,
     IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
     ValidateLifetime = true,
+    RequireExpirationTime = true,
     ClockSkew = TimeSpan.FromSeconds(30)
 };
 
@@ -117,14 +118,16 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 builder.Services.AddAuthorization();
 
 // Check token lifetimes against the same clock that issues them (TimeProvider), so issuing and validating agree.
+// A token without an expiry is rejected: replacing the default validator also replaces its RequireExpirationTime check.
 foreach (var scheme in new[] { JwtBearerDefaults.AuthenticationScheme, AuthConstants.MfaPendingScheme })
 {
     builder.Services.AddOptions<JwtBearerOptions>(scheme).PostConfigure<TimeProvider>((options, time) =>
         options.TokenValidationParameters.LifetimeValidator = (notBefore, expires, _, parameters) =>
         {
             var now = time.GetUtcNow().UtcDateTime;
-            return (notBefore is null || notBefore.Value <= now + parameters.ClockSkew)
-                && (expires is null || expires.Value >= now - parameters.ClockSkew);
+            return expires is not null
+                && (notBefore is null || notBefore.Value <= now + parameters.ClockSkew)
+                && expires.Value >= now - parameters.ClockSkew;
         });
 }
 
@@ -135,17 +138,32 @@ builder.Services.AddScoped<AuthTokenService>();
 builder.Services.AddScoped<TotpService>();
 builder.Services.AddScoped<RecoveryCodeService>();
 builder.Services.AddScoped<LoginGuard>();
+builder.Services.AddSingleton<PasswordThrottle>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<SecurityEvents>();
+
+// The security audit trail is also saved to the SecurityAuditLogs table, in the background, so it survives restarts
+// and hosts that discard console output.
+builder.Services.AddSingleton<SecurityAuditQueue>();
+builder.Services.AddSingleton<ILoggerProvider, SecurityAuditLoggerProvider>();
+builder.Services.AddHostedService<SecurityAuditWriter>();
 builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationMiddlewareResultHandler, AuditingAuthorizationResultHandler>();
 
-// Data Protection encrypts the TOTP secrets. In production the key ring MUST be persisted (and shared between
-// instances), otherwise a redeploy loses the keys and every enrolled user is locked out of MFA.
+// Data Protection encrypts the TOTP secrets. Outside Development the key ring MUST be persisted (and shared between
+// instances), otherwise a restart or redeploy loses the keys and every enrolled user is locked out of MFA. So the
+// app refuses to start without DataProtection:KeysPath rather than fail later at sign-in.
 var dataProtection = builder.Services.AddDataProtection().SetApplicationName("GearGrid");
 var keysPath = builder.Configuration["DataProtection:KeysPath"];
 if (!string.IsNullOrWhiteSpace(keysPath))
 {
-    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+    // A relative path is inside the app's folder.
+    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(builder.Environment.ContentRootPath, keysPath)));
+}
+else if (!builder.Environment.IsDevelopment())
+{
+    throw new InvalidOperationException(
+        "Configure DataProtection:KeysPath (a folder that survives restarts and redeploys). Without it the keys that " +
+        "encrypt authenticator secrets are lost on restart and nobody with two-step verification can sign in.");
 }
 
 var authRequestsPerMinute = builder.Configuration.GetValue<int?>($"{AuthSecurityOptions.SectionName}:AuthRequestsPerMinute") ?? 10;
@@ -189,9 +207,16 @@ await using (var scope = app.Services.CreateAsyncScope())
     await DbInitializer.SeedAsync(context, adminPassword, app.Logger);
 }
 
+// Demo providers, listings and a renter. Development uses the passwords in the README; a hosted demo gets them only
+// when Seed:DemoPassword is set, and then every demo account uses that private password.
+var demoPassword = builder.Configuration["Seed:DemoPassword"];
 if (app.Environment.IsDevelopment())
 {
-    await DevDataSeeder.SeedAsync(app.Services);
+    await DemoDataSeeder.SeedAsync(app.Services);
+}
+else if (!string.IsNullOrWhiteSpace(demoPassword))
+{
+    await DemoDataSeeder.SeedAsync(app.Services, demoPassword);
 }
 
 // Configure the HTTP request pipeline.
@@ -219,7 +244,18 @@ app.UseHttpsRedirection();
 
 app.UseRouting();
 app.UseCors("AllowAngularClient");
-app.UseStaticFiles();
+app.UseClientApp();
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = file =>
+    {
+        // index.html names the current build's files, so browsers must re-check it after every deployment.
+        if (file.Context.Request.Path == ClientApp.IndexPath)
+        {
+            file.Context.Response.Headers.CacheControl = "no-cache";
+        }
+    }
+});
 app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();

@@ -94,7 +94,7 @@ public sealed class HardeningTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task Sign_in_failures_lockouts_and_denied_access_are_in_the_security_log()
+    public async Task Sign_in_failures_pauses_and_denied_access_are_in_the_security_log()
     {
         var renter = await _factory.CreateUserAsync("Renter");
         for (var attempt = 0; attempt < 5; attempt++)
@@ -104,7 +104,7 @@ public sealed class HardeningTests : IClassFixture<ApiFactory>
 
         var renterLog = _factory.SecurityLog.Entries.Where(entry => entry.Message.Contains($"user {renter.UserId} ")).ToList();
         Assert.Equal(5, renterLog.Count(entry => entry.EventId == 1003)); // wrong password
-        Assert.Contains(renterLog, entry => entry.EventId == 1005);       // locked
+        Assert.Contains(renterLog, entry => entry.EventId == 1007);       // password attempts paused
 
         // A signed-in renter trying an admin endpoint: 403 and logged.
         var other = await _factory.CreateUserAsync("Renter");
@@ -114,6 +114,39 @@ public sealed class HardeningTests : IClassFixture<ApiFactory>
 
         // Nothing secret ends up in the log.
         Assert.DoesNotContain(_factory.SecurityLog.Entries, entry => entry.Message.Contains("wrong-password") || entry.Message.Contains(token));
+    }
+
+    [Fact]
+    public async Task Security_events_are_saved_to_the_database_with_the_user_and_address()
+    {
+        var renter = await _factory.CreateUserAsync("Renter");
+        await _api.PostAsync("/api/auth/login", new { email = renter.Email, password = "wrong-password" });
+        await _api.LoginAsync(renter);
+
+        // Saved in the background, so wait briefly for both entries.
+        var saved = new List<SecurityAuditLog>();
+        for (var wait = 0; wait < 50 && saved.Count < 2; wait++)
+        {
+            await Task.Delay(100);
+            saved = await _factory.WithDbAsync(db => db.SecurityAuditLogs.AsNoTracking()
+                .Where(entry => entry.UserId == renter.UserId).OrderBy(entry => entry.SecurityAuditLogId).ToListAsync());
+        }
+
+        Assert.Collection(saved,
+            wrong =>
+            {
+                Assert.Equal(1003, wrong.EventId);
+                Assert.Equal("WrongPassword", wrong.EventName);
+                Assert.Equal("Warning", wrong.Level);
+                Assert.Contains($"wrong password for user {renter.UserId}", wrong.Message);
+            },
+            signedIn =>
+            {
+                Assert.Equal(1001, signedIn.EventId);
+                Assert.Equal("SignedIn", signedIn.EventName);
+                Assert.Equal("Information", signedIn.Level);
+            });
+        Assert.DoesNotContain(saved, entry => entry.Message.Contains("wrong-password") || entry.Message.Contains(renter.Password));
     }
 
     [Fact]

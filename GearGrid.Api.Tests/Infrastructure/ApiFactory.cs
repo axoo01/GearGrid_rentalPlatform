@@ -23,7 +23,13 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string AdminPassword = "Test-Admin-Password-1";
 
+    /// <summary>The JWT signing key the test host uses (not a real secret).</summary>
+    public const string JwtKey = "integration-tests-signing-key-not-a-real-secret-0123456789";
+
     private readonly string _databaseName = $"GearGridTests_{Guid.NewGuid():N}";
+
+    /// <summary>The Data Protection key ring for this run (required outside Development), deleted afterwards.</summary>
+    protected string KeysPath { get; } = Path.Combine(Path.GetTempPath(), "geargrid-tests", $"keys-{Guid.NewGuid():N}");
 
     /// <summary>The API's clock. Tests move it to step through authenticator codes and lockouts.</summary>
     public FakeTimeProvider Time { get; } = new(DateTimeOffset.UtcNow);
@@ -46,10 +52,11 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:DefaultConnection", ConnectionString);
-        builder.UseSetting("Jwt:Key", "integration-tests-signing-key-not-a-real-secret-0123456789");
+        builder.UseSetting("Jwt:Key", JwtKey);
         builder.UseSetting("Seed:AdminPassword", AdminPassword);
         builder.UseSetting("AuthSecurity:AuthRequestsPerMinute", AuthRequestsPerMinute.ToString());
         builder.UseSetting("Cors:AllowedOrigins:0", AllowedOrigin);
+        builder.UseSetting("DataProtection:KeysPath", KeysPath);
 
         builder.ConfigureLogging(logging => logging.AddProvider(SecurityLog));
         builder.ConfigureServices(services =>
@@ -79,6 +86,10 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         }
 
         await DisposeAsync();
+        if (Directory.Exists(KeysPath))
+        {
+            Directory.Delete(KeysPath, recursive: true);
+        }
     }
 
     /// <summary>Adds a user straight to the database (the only way to create extra admins).</summary>

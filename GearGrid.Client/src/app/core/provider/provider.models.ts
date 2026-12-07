@@ -52,7 +52,7 @@ export interface ProviderEquipment {
 
 /**
  * Sent as multipart/form-data. `status` is used on update only (Available | Maintenance; "Rented"
- * means Available). `image` (jpg/jpeg/png/webp, max 2 MB) is optional and replaces the current image.
+ * means Available). `image` (jpg/jpeg/png/webp, max 3 MB) is optional and replaces the current image.
  */
 export interface EquipmentUpsert {
   categoryId: number;
@@ -92,4 +92,4 @@ export interface ProviderOrder {
 
 /** Mirrors ProviderController.AllowedImageExtensions / MaxImageBytes. */
 export const IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp'];
-export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+export const MAX_IMAGE_BYTES = 3 * 1024 * 1024;

@@ -126,7 +126,7 @@
               <p class="field__hint">{{ file.name }} · {{ (file.size / 1024).toFixed(0) }} KB</p>
               <button type="button" class="link upload__clear" (click)="clearSelectedImage(fileInput)">Remove selection</button>
             } @else {
-              <p class="field__hint">JPG, PNG or WebP, up to 2 MB.{{ currentImage() ? ' Leave empty to keep the current photo.' : '' }}</p>
+              <p class="field__hint">JPG, PNG or WebP, up to 3 MB.{{ currentImage() ? ' Leave empty to keep the current photo.' : '' }}</p>
             }
             @if (imageError(); as message) { <p class="field__error" role="alert">{{ message }}</p> }
           </div>

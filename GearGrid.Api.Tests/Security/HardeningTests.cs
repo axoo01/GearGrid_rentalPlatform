@@ -117,6 +117,39 @@ public sealed class HardeningTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Security_events_are_saved_to_the_database_with_the_user_and_address()
+    {
+        var renter = await _factory.CreateUserAsync("Renter");
+        await _api.PostAsync("/api/auth/login", new { email = renter.Email, password = "wrong-password" });
+        await _api.LoginAsync(renter);
+
+        // Saved in the background, so wait briefly for both entries.
+        var saved = new List<SecurityAuditLog>();
+        for (var wait = 0; wait < 50 && saved.Count < 2; wait++)
+        {
+            await Task.Delay(100);
+            saved = await _factory.WithDbAsync(db => db.SecurityAuditLogs.AsNoTracking()
+                .Where(entry => entry.UserId == renter.UserId).OrderBy(entry => entry.SecurityAuditLogId).ToListAsync());
+        }
+
+        Assert.Collection(saved,
+            wrong =>
+            {
+                Assert.Equal(1003, wrong.EventId);
+                Assert.Equal("WrongPassword", wrong.EventName);
+                Assert.Equal("Warning", wrong.Level);
+                Assert.Contains($"wrong password for user {renter.UserId}", wrong.Message);
+            },
+            signedIn =>
+            {
+                Assert.Equal(1001, signedIn.EventId);
+                Assert.Equal("SignedIn", signedIn.EventName);
+                Assert.Equal("Information", signedIn.Level);
+            });
+        Assert.DoesNotContain(saved, entry => entry.Message.Contains("wrong-password") || entry.Message.Contains(renter.Password));
+    }
+
+    [Fact]
     public async Task Sessions_last_two_hours()
     {
         var renter = await _factory.CreateUserAsync("Renter");

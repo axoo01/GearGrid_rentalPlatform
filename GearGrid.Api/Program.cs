@@ -141,6 +141,12 @@ builder.Services.AddScoped<LoginGuard>();
 builder.Services.AddSingleton<PasswordThrottle>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<SecurityEvents>();
+
+// The security audit trail is also saved to the SecurityAuditLogs table, in the background, so it survives restarts
+// and hosts that discard console output.
+builder.Services.AddSingleton<SecurityAuditQueue>();
+builder.Services.AddSingleton<ILoggerProvider, SecurityAuditLoggerProvider>();
+builder.Services.AddHostedService<SecurityAuditWriter>();
 builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationMiddlewareResultHandler, AuditingAuthorizationResultHandler>();
 
 // Data Protection encrypts the TOTP secrets. Outside Development the key ring MUST be persisted (and shared between

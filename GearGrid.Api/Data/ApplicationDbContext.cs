@@ -18,6 +18,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<RentalOrder> RentalOrders => Set<RentalOrder>();
     public DbSet<RentalAgreement> RentalAgreements => Set<RentalAgreement>();
     public DbSet<RecoveryCode> RecoveryCodes => Set<RecoveryCode>();
+    public DbSet<SecurityAuditLog> SecurityAuditLogs => Set<SecurityAuditLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -35,6 +36,9 @@ public class ApplicationDbContext : DbContext
         modelBuilder.Entity<User>()
             .Property(user => user.SecurityStamp)
             .HasDefaultValueSql("CONVERT(nvarchar(64), REPLACE(CONVERT(nvarchar(36), NEWID()), '-', ''))");
+
+        modelBuilder.Entity<SecurityAuditLog>().HasIndex(entry => entry.OccurredAtUtc);
+        modelBuilder.Entity<SecurityAuditLog>().HasIndex(entry => new { entry.UserId, entry.OccurredAtUtc });
 
         modelBuilder.Entity<RecoveryCode>()
             .HasOne(code => code.User)
@@ -92,6 +96,7 @@ public class ApplicationDbContext : DbContext
         modelBuilder.Entity<User>().Property(user => user.LockoutEndUtc).HasConversion(nullableUtc);
         modelBuilder.Entity<RecoveryCode>().Property(code => code.CreatedAt).HasConversion(utc);
         modelBuilder.Entity<RecoveryCode>().Property(code => code.UsedAt).HasConversion(nullableUtc);
+        modelBuilder.Entity<SecurityAuditLog>().Property(entry => entry.OccurredAtUtc).HasConversion(utc);
         modelBuilder.Entity<Company>().Property(company => company.CreatedAt).HasConversion(utc);
         modelBuilder.Entity<Company>().Property(company => company.VerifiedAt).HasConversion(nullableUtc);
         modelBuilder.Entity<RentalOrder>().Property(order => order.CreatedAt).HasConversion(utc);
